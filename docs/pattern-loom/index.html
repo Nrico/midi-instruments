@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pattern Loom</title>
+<meta name="description" content="Weave threads of rhythm and pitch in your browser. The keys you hold decide what the pattern plays.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='1' width='14' height='14' rx='3' fill='%23f0705a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a sound weaver's workbench — rhythmic, hands-on, precise
+   IDEA: a loom — each thread is a pattern woven through oscillators, a filter and a pulse; the keyboard picks the colour of the cloth
+   PICTURE: the threads themselves: live step grids with a moving playhead, each feeding its signal chain
+   COLOUR and TYPE: deep indigo loom frame, linen ground, four thread colours (coral, saffron, teal, violet); Instrument Sans
+   LAYOUT: title and transport, the loom (threads), keyboard, effects, Launchkey setup */
+:root{color-scheme:light dark;
+--bg:light-dark(#f5f3ee,#0f0e18);--panel:light-dark(#fffdf9,#1a1828);--ink:light-dark(#191726,#efedf6);--mute:light-dark(#625e72,#a7a3b8);--line:light-dark(#dcd8ce,#33304a);
+--loom:#1d1a35;--loom2:#262245;--lInk:#f1eefb;--lMute:#b3adcf;--lLine:#3d3866;--acc:light-dark(#1d8476,#4cc3b3);--accInk:light-dark(#fff,#0e1a18);--hot:#ff8f6b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0;font-weight:700;letter-spacing:-.01em}
+h2{font-size:22px;line-height:1.2;margin:0 0 4px}
+.sub{color:var(--mute);margin:8px 0 0;max-width:70ch}.note{color:var(--mute);font-size:14px;margin:4px 0 14px;max-width:72ch}
+header .wrap{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:flex-end;justify-content:space-between}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:6px 14px;border:1px solid var(--line);border-radius:999px;background:var(--panel);font-size:14px;line-height:1.25}
+.dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--mute)}.dot.on{background:var(--acc)}.dot.warn{background:#d9822b}
+button,select,input{font:inherit;color:inherit}
+.btn{min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--acc);background:var(--acc);color:var(--accInk);font-weight:600;cursor:pointer}
+.btn.ghost{background:transparent;color:inherit;border-color:currentColor}
+button:focus-visible,select:focus-visible,[tabindex]:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);padding:0 10px;font-size:16px;max-width:100%}
+.stage{background:var(--loom);color:var(--lInk)}
+.stage select{background:var(--loom2);border-color:var(--lLine);color:var(--lInk)}
+.transport{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-bottom:16px}
+.tp{min-height:52px;min-width:52px;border-radius:14px;border:1px solid var(--lLine);background:var(--loom2);color:var(--lInk);font-weight:700;font-size:16px;padding:0 16px;cursor:pointer}
+.tp[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#0e1a18}
+#rec[aria-pressed=true]{background:#ff5a5a;border-color:#ff5a5a;color:#1a0606}
+.tf{display:flex;flex-direction:column;font-size:13px;color:var(--lMute);gap:2px}
+.tf input[type=number]{width:84px;min-height:44px;border-radius:10px;border:1px solid var(--lLine);background:var(--loom2);color:var(--lInk);padding:0 10px;font-size:16px}
+.tf input[type=range]{width:140px;accent-color:var(--acc)}
+.scope{flex:1 1 220px;height:56px;position:relative;border-radius:12px;background:rgba(0,0,0,.25);overflow:hidden;min-width:180px}
+.scope canvas{position:absolute;inset:0;width:100%;height:100%}
+.lanes{display:grid;gap:14px}
+.sinfo{margin:-4px 0 16px;max-width:90ch;color:var(--lMute);font-size:15px}.sinfo b{color:var(--lInk)}.sinfo span{display:block;color:#9fe5da;margin-top:2px}
+.lane{border-radius:16px;background:var(--loom2);border:1px solid var(--lLine);padding:14px;position:relative}
+.lane.sel{box-shadow:0 0 0 2px var(--c)}
+.lane::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:5px;border-radius:0 4px 4px 0;background:var(--c)}
+.lh{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-bottom:10px}
+.lname{font-weight:700;font-size:18px;display:flex;align-items:center;gap:8px;min-height:44px;background:none;border:0;color:inherit;cursor:pointer;padding:0 4px}
+.lname i{width:14px;height:14px;border-radius:50%;background:var(--c)}
+.mini{min-height:44px;min-width:44px;border-radius:10px;border:1px solid var(--lLine);background:transparent;color:var(--lInk);cursor:pointer;padding:0 12px;font-size:14px}
+.mini[aria-pressed=true]{background:var(--lInk);color:var(--loom)}
+.lh .sp{flex:1}
+.steps{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:5px;margin:4px 0 12px;touch-action:none}
+.st{height:64px;border-radius:8px;border:1px solid var(--lLine);background:rgba(0,0,0,.2);position:relative;cursor:pointer;padding:0;color:var(--lInk);overflow:hidden}
+.st b{position:absolute;left:0;right:0;bottom:0;background:var(--c);opacity:.0}
+.st.g1 b{opacity:.55}.st.g2 b{opacity:1}
+.st span{position:absolute;left:0;right:0;top:4px;text-align:center;font-size:13px;font-weight:600;pointer-events:none}
+.st em{position:absolute;left:0;right:0;bottom:3px;text-align:center;font-size:13px;font-style:normal;font-weight:700;color:#fff;text-shadow:0 1px 2px #000;pointer-events:none}
+.st.off{opacity:.25}.st.ph{outline:2px solid #fff;outline-offset:-2px}
+.st.cur::after{content:"";position:absolute;left:4px;right:4px;bottom:3px;height:3px;border-radius:2px;background:#ff5a5a}
+.chain{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;position:relative}
+.blk{background:rgba(0,0,0,.18);border-radius:12px;padding:10px 12px;position:relative}
+.blk h3{margin:0 0 6px;font-size:14px;font-weight:600;color:var(--lMute)}
+.blk+.blk::before{content:"→";position:absolute;left:-10px;top:8px;width:10px;text-align:center;color:var(--lMute);font-size:13px}
+.pr{display:grid;grid-template-columns:5.2em minmax(0,1fr) 4.4em;gap:6px;align-items:center;min-height:36px;font-size:13px}
+.pr output{text-align:right;color:var(--lMute);white-space:nowrap}
+.pr input[type=range]{width:100%;accent-color:var(--c);height:32px}
+.pr select{min-height:36px;font-size:14px;grid-column:2/4;width:100%}
+.tools{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.add{margin-top:14px}
+.kbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:18px 0 8px;font-size:14px;color:var(--lMute)}
+.held{color:var(--lInk);font-weight:600}
+.kb{position:relative;height:140px;display:flex;touch-action:none;user-select:none;-webkit-user-select:none}
+.key{flex:1;border:1px solid #0c0a1c;border-top:0;border-radius:0 0 8px 8px;background:linear-gradient(#fbfaf7,#e9e5dd);margin-right:-1px;position:relative}
+.key.b{position:absolute;top:0;height:60%;background:linear-gradient(#2c2945,#121022);z-index:2;border-radius:0 0 6px 6px}
+.key.on{background:linear-gradient(#bfe9e2,#7fd2c6)}.key.b.on{background:linear-gradient(#2c8b7e,#1b5f56)}
+.key small{position:absolute;bottom:6px;left:0;right:0;text-align:center;font-size:13px;color:#7a7488;pointer-events:none}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,3vw,40px)}
+.sl{display:grid;grid-template-columns:8em minmax(0,1fr) 5em;gap:10px;align-items:center;min-height:44px}
+.sl output{text-align:right;color:var(--mute);font-size:14px;white-space:nowrap}.sl input{width:100%;accent-color:var(--acc);height:40px}
+.settings{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:10px 0 18px}
+label.f{display:block;font-size:14px;color:var(--mute);margin-bottom:4px}
+.settings select{width:100%}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:14px;color:var(--mute)}
+.mon{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;min-height:5em;white-space:pre-wrap;margin:0}
+.log{font-size:14px;color:var(--mute);margin-top:8px}
+.knobmap{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;margin:8px 0 4px}
+.km{border:1px solid var(--line);border-radius:10px;padding:6px 8px;font-size:13px;background:var(--panel)}
+.km b{display:block;font-size:14px}.km button{border:0;background:none;color:var(--acc);text-decoration:underline;cursor:pointer;padding:0;min-height:28px;font-size:13px}
+.km button.wait{color:var(--hot)}
+@media(max-width:1000px){.chain{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.blk:nth-child(3)::before{display:none}.knobmap{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}.settings{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.steps{grid-template-columns:repeat(8,minmax(0,1fr))}.st{height:52px}.chain{grid-template-columns:minmax(0,1fr)}.blk::before{display:none}.kb{height:110px}.key small{display:none}
+table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <div>
+    <a href="../" style="display:inline-block;padding:6px 0;color:inherit;font-size:14px">← All instruments</a>
+    <h1>Pattern Loom</h1>
+    <p class="sub">Weave threads of rhythm and pitch. Each thread runs a step pattern through its own oscillators, filter and pulse, and the keys you hold decide what it plays.</p>
+  </div>
+  <div style="display:flex;flex-wrap:wrap;gap:10px">
+    <span class="chip"><span class="dot" id="mdot"></span><span id="mstat">Looking for MIDI…</span></span>
+    <span class="chip"><label for="scene" style="color:var(--mute)">Scene</label><select id="scene" style="min-height:36px"></select></span>
+  </div>
+</div></header>
+
+<section class="stage band"><div class="wrap">
+  <div class="transport">
+    <button class="tp" id="play" aria-pressed="false">▶ Play</button>
+    <button class="tp" id="rec" aria-pressed="false" title="Record: keys write notes into the selected thread's steps">● Rec</button>
+    <div class="tf"><label for="bpm">Tempo</label><input type="number" id="bpm" min="40" max="220" value="112"></div>
+    <div class="tf"><label for="swing">Swing <output id="swingO"></output></label><input type="range" id="swing" min="0" max="0.6" step="0.01"></div>
+    <div class="tf"><label for="root">Key</label><select id="root"></select></div>
+    <div class="tf"><label for="scale">Scale</label><select id="scale"></select></div>
+    <div class="scope"><canvas id="scope" aria-label="Output waveform"></canvas></div>
+  </div>
+  <p class="sinfo" id="sinfo" hidden></p>
+  <div class="lanes" id="lanes"></div>
+  <button class="btn add" id="addLane">Add a thread</button>
+  <div class="kbar">
+    <button class="mini" id="latch" aria-pressed="true">Hold chord</button>
+    <button class="mini" id="octDn" aria-label="Octave down">−</button><span id="octL"></span><button class="mini" id="octUp" aria-label="Octave up">+</button>
+    <span>Holding: <span class="held" id="heldL">—</span></span>
+    <span>Computer keys: A W S E D … ; Z and X change octave; Space plays.</span>
+  </div>
+  <div class="kb" id="kb"></div>
+</div></section>
+
+<section class="band"><div class="wrap grid2">
+  <div>
+    <h2>Echo and room</h2>
+    <p class="note">Every thread has its own echo send; the room sits over everything.</p>
+    <div id="fx"></div>
+  </div>
+  <div>
+    <h2>Launchkey knobs</h2>
+    <p class="note">The eight knobs shape whichever thread is selected (the outlined one). The arrows beside the pads change the selection.</p>
+    <div class="knobmap" id="knobmap"></div>
+    <div class="log" id="log">Last MIDI message: none yet</div>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Launchkey Mini MK3 setup</h2>
+  <p class="note">Plug in over USB, use Chrome or Edge, and press Play. With the link on, the page switches the Launchkey into DAW mode so the pads become the selected thread's 16 steps, lit in its colour with the playhead moving across them. It hands the keyboard back when you close the page.</p>
+  <div class="settings">
+    <div><label class="f" for="inSel">MIDI input</label><select id="inSel"></select></div>
+    <div><label class="f" for="link">Launchkey link</label><select id="link"><option value="on">On (recommended)</option><option value="off">Off</option></select></div>
+    <div><label class="f" for="modMode">Mod strip</label><select id="modMode"><option value="motion">Filter sweep, all threads</option><option value="pulse">Pulse depth, selected thread</option></select></div>
+    <div><label class="f" for="keyStart">Keys start playback</label><select id="keyStart"><option value="on">Yes</option><option value="off">No</option></select></div>
+  </div>
+  <table class="stack">
+    <thead><tr><th>Launchkey control</th><th>What it does here</th></tr></thead>
+    <tbody>
+      <tr><td>Keys</td><td>Choose what the threads play. Velocity sets how hard each note hits. With Hold chord on, the chord stays until you play a new one.</td></tr>
+      <tr><td>16 pads</td><td>The selected thread's steps. Tap to turn a step on, again for an accent, again for off.</td></tr>
+      <tr><td>Up / down arrows</td><td>Select the previous or next thread.</td></tr>
+      <tr><td>Knobs 1–8</td><td>Cutoff, Resonance, Filter envelope, Decay, Gate length, Pulse depth, Pulse rate, Level of the selected thread.</td></tr>
+      <tr><td>Play / Record</td><td>Start and stop. Record makes the keys write notes into the selected thread: while playing, into the step under the playhead; while stopped, one step at a time.</td></tr>
+      <tr><td>Mod strip</td><td>Sweeps every thread's filter open, or sets the selected thread's pulse depth.</td></tr>
+      <tr><td>Pitch strip</td><td>Bends everything up to two semitones.</td></tr>
+      <tr><td>Sustain pedal</td><td>Holds the chord while down.</td></tr>
+    </tbody>
+  </table>
+  <h3 style="font-size:17px;margin:22px 0 2px">MIDI monitor</h3>
+  <p class="note">Every message received, newest first, with the port it came in on.</p>
+  <pre class="mon" id="mon">Nothing received yet.</pre>
+</div></section>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const NN = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+const nname = n => NN[((n % 12) + 12) % 12] + (Math.floor(n / 12) - 1);
+const SCALES = { chromatic: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10], phrygian: [0, 1, 3, 5, 7, 8, 10], mixolydian: [0, 2, 4, 5, 7, 9, 10], 'harmonic minor': [0, 2, 3, 5, 7, 8, 11], 'phrygian dominant': [0, 1, 4, 5, 7, 8, 10], lydian: [0, 2, 4, 6, 7, 9, 11], 'tizita minor': [0, 2, 3, 7, 8], 'minor pentatonic': [0, 3, 5, 7, 10], 'major pentatonic': [0, 2, 4, 7, 9] };
+const RATES = { '1/4': 1, '1/8': .5, '1/8T': 1 / 3, '1/16': .25, '1/16T': 1 / 6, '1/32': .125 };
+const PRATES = { '2 bars': 8, '1 bar': 4, '1/2': 2, '1/4': 1, '1/8': .5, '1/8T': 1 / 3, '1/16': .25, '1/16T': 1 / 6 };
+const PRK = Object.keys(PRATES);
+const DTIMES = { '1/16': .25, '1/8': .5, '1/8 dotted': .75, '1/4': 1, '1/4 dotted': 1.5 };
+const WAVES = { saw: 'Saw', square: 'Square', pulse: 'Thin pulse', triangle: 'Triangle', sine: 'Sine', supersaw: 'Supersaw', noise: 'Noise' };
+const EVOLVE = { off: 'Off', rot2: 'Rotate every 2 loops', rot4: 'Rotate every 4 loops', mut1: 'Mutate a little', mut2: 'Mutate more', breathe: 'Breathe (density swells)' };
+const MODES = { arp: 'Arpeggio', chord: 'Chord stab', transpose: 'Transpose', gate: 'Gate (pad)', free: 'Free run' };
+const ORDERS = { up: 'Up', down: 'Down', updown: 'Up and down', random: 'Random', played: 'As played' };
+const COLORS = [['#ff7a66', 5], ['#f2b134', 9], ['#3cc7b5', 37], ['#a08cff', 49]];
+const lin = (lo, hi) => ({ to: t => lo + (hi - lo) * t, from: v => (v - lo) / (hi - lo) });
+const lg = (lo, hi) => ({ to: t => lo * Math.pow(hi / lo, t), from: v => Math.log(v / lo) / Math.log(hi / lo) });
+const hz = v => v >= 1000 ? (v / 1000).toFixed(1) + ' kHz' : Math.round(v) + ' Hz', sec = v => v < 1 ? Math.round(v * 1000) + ' ms' : v.toFixed(2) + ' s', pc = v => Math.round(v * 100) + '%';
+const P = {
+  oct: { l: 'Octave', m: lin(-2, 2), f: v => (v > 0 ? '+' : '') + Math.round(v), st: 1 }, uni: { l: 'Voices', m: lin(1, 5), f: v => Math.round(v), st: 1 }, det: { l: 'Detune', m: lin(0, 50), f: v => Math.round(v) + ' ¢' },
+  cut: { l: 'Cutoff', m: lg(40, 16000), f: hz }, res: { l: 'Resonance', m: lin(.1, 22), f: v => v.toFixed(1) }, env: { l: 'Env amount', m: lin(0, 1), f: pc }, dec: { l: 'Decay', m: lg(.02, 2), f: sec },
+  gate: { l: 'Gate', m: lin(.05, 1), f: pc }, att: { l: 'Attack', m: lg(.001, .5), f: sec }, rel: { l: 'Release', m: lg(.01, 2), f: sec }, lvl: { l: 'Level', m: lin(0, 1), f: pc },
+  pdepth: { l: 'Depth', m: lin(0, 1), f: pc }, prate: { l: 'Rate', m: lin(0, PRK.length - 1), f: v => PRK[Math.round(v)], st: 1 }, pan: { l: 'Pan', m: lin(-1, 1), f: v => Math.abs(v) < .05 ? 'centre' : (v < 0 ? 'L ' : 'R ') + Math.round(Math.abs(v) * 100) },
+  send: { l: 'Echo send', m: lin(0, 1), f: pc }, chance: { l: 'Chance', m: lin(0, 1), f: pc }, aoct: { l: 'Octaves', m: lin(1, 3), f: v => Math.round(v), st: 1 },
+  pdrop: { l: 'Pitch drop', m: lin(0, 48), f: v => Math.round(v) + ' st' }, pdec: { l: 'Drop time', m: lg(.005, .5), f: sec }
+};
+const KN = ['cut', 'res', 'env', 'dec', 'gate', 'pdepth', 'prate', 'lvl'];
+const st16 = (g, p, r) => Array.from({ length: 16 }, (_, i) => ({ g: g[i] || 0, p: (p && p[i]) || 0, r: (r && r[i]) || 1 }));
+const euclid = (k, n, rot = 0, acc) => { const a = []; for (let i = 0; i < n; i++) a.push(Math.floor((i + rot) * k / n) !== Math.floor((i + rot - 1) * k / n) ? 1 : 0); if (acc != null) a[acc] = a[acc] ? 2 : a[acc]; return a; };
+const L0 = { mode: 'arp', rate: '1/16', len: 16, wave: 'saw', oct: 0, uni: 1, det: 12, ftype: 'lowpass', cut: 1200, res: 6, env: .5, dec: .2, gate: .5, att: .003, rel: .12, pdepth: 0, prate: 4, pshape: 'square', ptarget: 'amp', lvl: .7, pan: 0, send: .2, order: 'up', aoct: 1, chance: 1, mute: false, pdrop: 0, pdec: .04, evolve: 'off' };
+const lane = (o) => ({ ...L0, ...o, steps: o.steps || st16([]) });
+const R4 = a => a.concat(a, a, a);
+const SCENES = {
+  'Night drive': { bpm: 112, swing: .08, root: 9, scale: 'minor', held: [60, 64, 57], fx: { dtime: '1/8 dotted', dfb: .4, dmix: .8, verb: .22 },
+    desc: 'An arpeggio, a gated supersaw pad and a 12-step bassline running against 16-step threads, so the bass lands somewhere new each bar.',
+    tip: 'Hold a new chord. The arpeggio and pad follow it; the bass follows the last key you press.', lanes: [
+    lane({ mode: 'arp', wave: 'saw', uni: 2, det: 10, cut: 900, res: 9, env: .6, dec: .16, gate: .45, aoct: 2, send: .3, steps: st16([2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1], [0, 0, 12, 0, 0, 12, 0, 0, 0, 0, 12, 0, 0, 12, 0, 12]) }),
+    lane({ mode: 'gate', wave: 'supersaw', det: 22, cut: 2400, res: 2, env: .25, dec: .3, gate: .6, att: .004, rel: .08, lvl: .42, send: .15, steps: st16([2, 1, 0, 1, 1, 0, 1, 1, 2, 0, 1, 0, 1, 1, 0, 1]) }),
+    lane({ mode: 'transpose', rate: '1/16', len: 12, wave: 'square', oct: -1, cut: 480, res: 11, env: .75, dec: .15, gate: .5, lvl: .6, send: 0, steps: st16([2, 0, 1, 1, 0, 1, 2, 0, 1, 0, 1, 0], [-12, 0, -12, -5, 0, -12, -2, 0, -12, 0, 0, 0]) })] },
+  'Polymeter plucks': { bpm: 96, swing: 0, root: 2, scale: 'major pentatonic', held: [57, 62, 66, 50], fx: { dtime: '1/8 dotted', dfb: .45, dmix: .9, verb: .25 },
+    desc: 'Threads of 5, 7 and 16 steps play at once. They only line up again after 560 steps, about a minute and a half at this tempo.',
+    tip: 'Change one thread’s length by a single step and the whole interlocking pattern changes.', lanes: [
+    lane({ mode: 'free', rate: '1/16', len: 5, wave: 'triangle', cut: 3000, res: 3, env: .5, dec: .12, gate: .3, rel: .3, send: .45, lvl: .6, pan: -.5, steps: st16([2, 0, 1, 1, 0], [14, 0, 9, 7, 0]) }),
+    lane({ mode: 'free', rate: '1/16', len: 7, wave: 'sine', oct: 1, cut: 5000, res: 1, env: .3, dec: .1, gate: .25, rel: .4, send: .5, lvl: .5, pan: .5, steps: st16([1, 0, 0, 2, 0, 1, 0], [2, 0, 0, 9, 0, 4, 0]) }),
+    lane({ mode: 'chord', rate: '1/8', wave: 'pulse', cut: 1800, res: 4, env: .5, dec: .2, gate: .35, lvl: .38, send: .3, steps: st16([2, 0, 0, 1, 0, 0, 1, 0, 2, 0, 0, 1, 0, 1, 0, 0]) }),
+    lane({ mode: 'transpose', rate: '1/4', wave: 'sine', oct: -1, cut: 600, res: 1, env: .2, dec: .3, gate: .9, lvl: .55, send: 0, steps: st16(R4([2, 1, 1, 1]), [-12, -12, -10, -8, -12, -12, -7, -5, -12, -12, -10, -8, -5, -7, -8, -10]) })] },
+  'Acid line': { bpm: 126, swing: .12, root: 4, scale: 'phrygian', held: [52], fx: { dtime: '1/8 dotted', dfb: .4, dmix: .7, verb: .15 },
+    desc: 'A squelchy bassline: high resonance, accents that snap the filter harder, and the Phrygian scale’s dark half-step.',
+    tip: 'Turn K1 (cutoff) and K3 (filter envelope) on thread A while it plays. That knob-riding is the whole style.', lanes: [
+    lane({ mode: 'transpose', rate: '1/16', wave: 'saw', oct: -1, cut: 420, res: 19, env: .85, dec: .22, gate: .55, lvl: .6, send: .25, steps: st16([2, 1, 0, 1, 2, 0, 1, 1, 0, 1, 2, 0, 1, 0, 2, 1], [0, 0, 0, 12, 0, 0, 1, 0, 0, 12, 3, 0, 0, 0, 13, 12]) }),
+    lane({ mode: 'chord', rate: '1/8', wave: 'square', oct: 1, cut: 1600, res: 5, env: .4, dec: .1, gate: .25, lvl: .3, send: .4, pan: .3, steps: st16([0, 1, 0, 1, 0, 1, 0, 2, 0, 1, 0, 1, 0, 1, 1, 0], [0, 7, 0, 7, 0, 7, 0, 10, 0, 7, 0, 7, 0, 7, 12, 0]) })] },
+  'Breathing pad': { bpm: 84, swing: 0, root: 0, scale: 'dorian', held: [48, 55, 62, 63, 67], fx: { dtime: '1/4', dfb: .45, dmix: .7, verb: .35 },
+    desc: 'A held chord swelled by a slow sine pulse on both volume and filter, with a sparse random arpeggio drifting over it.',
+    tip: 'Slide the mod strip up to sweep every filter open.', lanes: [
+    lane({ mode: 'gate', rate: '1/8', wave: 'supersaw', det: 28, cut: 1400, res: 3, env: .2, dec: .5, gate: .95, att: .08, rel: .4, pdepth: .65, prate: 2, pshape: 'sine', ptarget: 'both', lvl: .5, send: .35, steps: st16(Array(16).fill(1).map((v, i) => i % 8 ? 1 : 2)) }),
+    lane({ mode: 'arp', rate: '1/8', wave: 'triangle', oct: 1, cut: 2600, res: 4, env: .4, dec: .25, gate: .4, rel: .5, order: 'random', aoct: 2, chance: .7, lvl: .45, send: .55, steps: st16(Array(16).fill(1)) })] },
+  'Four on the floor': { bpm: 122, swing: .04, root: 9, scale: 'minor', held: [60, 64, 67, 57], fx: { dtime: '1/8 dotted', dfb: .35, dmix: .55, verb: .16 },
+    desc: 'A dance groove built entirely from threads: a sine kick with a fast pitch drop, noise hi-hats with a roll at the end of the bar, offbeat chord stabs and a rolling bass.',
+    tip: 'Hold different chords: the stabs change instantly and the bass follows your last key. Set the hats’ Evolve to Mutate a little.', lanes: [
+    lane({ mode: 'free', rate: '1/16', wave: 'sine', oct: -1, cut: 4000, res: .7, env: 0, gate: .5, att: .001, rel: .2, pdrop: 30, pdec: .045, lvl: .9, send: 0, steps: st16(euclid(4, 16, 0, 0), Array(16).fill(-26)) }),
+    lane({ mode: 'free', rate: '1/16', wave: 'noise', ftype: 'highpass', cut: 7500, res: 2, env: .15, dec: .04, gate: .12, att: .001, rel: .04, lvl: .32, pan: .25, send: .05, steps: st16(R4([0, 1, 2, 1]), [], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 3]) }),
+    lane({ mode: 'gate', rate: '1/16', wave: 'supersaw', det: 18, cut: 1900, res: 3, env: .5, dec: .12, gate: .35, att: .002, rel: .06, lvl: .38, send: .35, steps: st16([0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 2, 1]) }),
+    lane({ mode: 'transpose', rate: '1/16', wave: 'saw', oct: -1, cut: 380, res: 8, env: .6, dec: .12, gate: .5, lvl: .55, send: 0, steps: st16(R4([0, 0, 1, 1]).map((g, i) => i === 7 || i === 15 ? 2 : g), R4([0, 0, -12, 0]).map((p, i) => i === 15 ? -9 : p)) })] },
+  'Phase drift': { bpm: 132, swing: 0, root: 2, scale: 'major pentatonic', held: [62, 69, 74, 50], fx: { dtime: '1/8', dfb: .25, dmix: .4, verb: .3 },
+    desc: 'Two threads play nearly the same 12-note figure, but one is a step shorter, so they slide out of sync and back again. This is the idea behind 1960s phase music.',
+    tip: 'Change thread B’s length to 10 or 13 and the drift speeds up or reverses.', lanes: [
+    lane({ mode: 'free', rate: '1/16', len: 12, wave: 'triangle', cut: 4200, res: 2, env: .35, dec: .1, gate: .35, rel: .25, lvl: .55, pan: -.6, send: .15, steps: st16([2, 1, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1], [0, 2, 7, 9, 14, 9, 7, 2, 9, 7, 2, 0]) }),
+    lane({ mode: 'free', rate: '1/16', len: 11, wave: 'sine', oct: 1, cut: 6000, res: 1, env: .2, dec: .1, gate: .3, rel: .3, lvl: .45, pan: .6, send: .2, steps: st16([2, 1, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1], [0, 2, 7, 9, 14, 9, 7, 2, 9, 7, 2, 0]) }),
+    lane({ mode: 'gate', rate: '1/4', wave: 'sine', oct: -1, cut: 900, res: 1, env: 0, gate: .98, att: .4, rel: .8, pdepth: .4, prate: 0, pshape: 'sine', ptarget: 'amp', lvl: .35, send: .1, steps: st16(Array(16).fill(1)) })] },
+  'Euclid’s courtyard': { bpm: 100, swing: .1, root: 4, scale: 'harmonic minor', held: [59, 64, 52], fx: { dtime: '1/8 dotted', dfb: .4, dmix: .6, verb: .32 },
+    desc: 'Euclidean rhythms spread hits as evenly as possible around a cycle: 5 in 16, 7 in 12, 3 in 8. Many traditional rhythms around the world have this shape. The cycles have different lengths, so the accents keep meeting in new places.',
+    tip: 'Hold one low note to move the drone, then press Shuffle on the melody thread.', lanes: [
+    lane({ mode: 'free', rate: '1/16', wave: 'sine', cut: 3000, res: 1, env: 0, gate: .5, att: .001, rel: .3, pdrop: 14, pdec: .07, lvl: .75, send: .1, steps: st16(euclid(5, 16, 0, 0), [-24, 0, 0, 0, -24, 0, 0, -17, 0, 0, -24, 0, 0, -19, 0, 0]) }),
+    lane({ mode: 'free', rate: '1/16', len: 12, wave: 'noise', ftype: 'bandpass', cut: 2600, res: 7, env: .2, dec: .03, gate: .1, att: .001, rel: .05, lvl: .45, pan: .35, send: .2, steps: st16(euclid(7, 12, 0, 0)) }),
+    lane({ mode: 'free', rate: '1/8', len: 8, wave: 'triangle', oct: 1, cut: 3500, res: 3, env: .4, dec: .15, gate: .4, rel: .5, lvl: .45, pan: -.3, send: .5, steps: st16(euclid(3, 8, 0, 0), [0, 0, 0, 3, 0, 0, 7, 0]) }),
+    lane({ mode: 'gate', rate: '1/4', wave: 'saw', uni: 3, det: 14, cut: 700, res: 4, env: 0, gate: .98, att: .3, rel: .6, pdepth: .45, prate: 1, pshape: 'sine', ptarget: 'cutoff', lvl: .3, send: .1, steps: st16(Array(16).fill(1)) })] },
+  'Evolving garden': { bpm: 90, swing: .06, root: 7, scale: 'major pentatonic', held: [62, 67, 71, 55], fx: { dtime: '1/8 dotted', dfb: .5, dmix: .85, verb: .35 },
+    desc: 'Nothing here repeats exactly. One thread mutates a step each time it loops, another rotates its pattern, and the pad’s density swells and thins over eight loops. Leave it running and it slowly grows into something new.',
+    tip: 'When it wanders somewhere you like, set Evolve to Off to freeze it. Pick the scene again to start the garden over.', lanes: [
+    lane({ mode: 'arp', rate: '1/8', wave: 'triangle', cut: 2800, res: 3, env: .4, dec: .2, gate: .45, rel: .4, order: 'updown', aoct: 2, chance: .85, evolve: 'mut1', lvl: .5, pan: -.3, send: .5, steps: st16([2, 1, 1, 0, 1, 1, 0, 1, 2, 1, 0, 1, 1, 0, 1, 1], [0, 0, 12, 0, 0, 0, 0, 12, 0, 0, 0, 0, 12, 0, 0, 0]) }),
+    lane({ mode: 'free', rate: '1/16', len: 9, wave: 'sine', oct: 1, cut: 6000, res: 1, env: .2, dec: .1, gate: .25, rel: .6, chance: .65, evolve: 'rot2', lvl: .4, pan: .45, send: .6, steps: st16([2, 0, 1, 0, 0, 1, 0, 1, 0], [9, 0, 4, 0, 0, 7, 0, 2, 0]) }),
+    lane({ mode: 'gate', rate: '1/8', wave: 'supersaw', det: 24, cut: 1500, res: 2, env: .15, dec: .4, gate: .85, att: .03, rel: .3, pdepth: .3, prate: 1, pshape: 'sine', ptarget: 'both', evolve: 'breathe', lvl: .36, send: .25, steps: st16(Array(16).fill(1)) }),
+    lane({ mode: 'transpose', rate: '1/4', wave: 'sine', oct: -1, cut: 500, res: 1, env: .1, gate: .9, lvl: .5, send: 0, steps: st16(R4([2, 0, 1, 1]), R4([-12, 0, -12, -5])) })] },
+  'Ratchet rain': { bpm: 118, swing: .05, root: 0, scale: 'dorian', held: [55, 58, 62, 63, 48], fx: { dtime: '1/16', dfb: .35, dmix: .5, verb: .2 },
+    desc: 'Ratchets repeat a step two, three or four times inside its own slot. They make the rolls and stutters of trap hi-hats and modular sequencers.',
+    tip: 'Set a thread’s Tap sets to Repeats, then tap steps on screen or on the pads to add your own rolls. Each tap adds a repeat, up to four.', lanes: [
+    lane({ mode: 'arp', rate: '1/16', wave: 'saw', cut: 1100, res: 10, env: .6, dec: .14, gate: .45, aoct: 2, chance: .92, lvl: .5, send: .25, steps: st16([2, 1, 0, 1, 1, 0, 2, 1, 1, 0, 1, 1, 2, 0, 1, 1], [0, 0, 0, 12, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0, 12, 0], [1, 1, 1, 2, 1, 1, 1, 1, 3, 1, 1, 1, 1, 1, 4, 1]) }),
+    lane({ mode: 'free', rate: '1/16', wave: 'noise', ftype: 'highpass', cut: 6500, res: 2, env: .2, dec: .03, gate: .15, att: .001, rel: .03, chance: .9, lvl: .3, pan: -.3, send: .05, steps: st16(Array(16).fill(1).map((g, i) => i % 4 === 2 ? 2 : 1), [], [1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 3, 4, 2]) }),
+    lane({ mode: 'gate', rate: '1/8', wave: 'pulse', cut: 2000, res: 4, env: .4, dec: .1, gate: .5, att: .002, rel: .05, lvl: .32, send: .3, pan: .3, steps: st16([2, 0, 1, 0, 1, 1, 0, 1, 2, 0, 1, 0, 1, 1, 1, 0], [], [1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 2, 3, 1]) }),
+    lane({ mode: 'transpose', rate: '1/8', wave: 'square', oct: -1, cut: 420, res: 6, env: .5, dec: .15, gate: .6, lvl: .5, send: 0, steps: st16([2, 0, 1, 1, 0, 1, 1, 0, 2, 0, 1, 1, 0, 1, 1, 1], [0, 0, 0, 12, 0, 0, 10, 0, 0, 0, 0, 12, 0, 0, 7, 10]) })] },
+  'Berlin school': { bpm: 120, swing: 0, root: 4, scale: 'minor', held: [52], fx: { dtime: '1/8 dotted', dfb: .5, dmix: .75, verb: .3 },
+    desc: 'The sound of 1970s German synthesizer music: a hypnotic sequenced bassline whose filter slowly opens and closes, a shorter second sequence weaving against it, and a slowly breathing pad.',
+    tip: 'Press different keys to shift the whole sequence, the way those records changed key mid-sequence. That is Transpose mode.', lanes: [
+    lane({ mode: 'transpose', rate: '1/16', wave: 'saw', uni: 2, det: 8, oct: -1, cut: 650, res: 12, env: .5, dec: .18, gate: .5, pdepth: .55, prate: 0, pshape: 'sine', ptarget: 'cutoff', lvl: .55, send: .3, steps: st16([2, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1], [0, 12, 7, 0, 10, 12, 0, 7, 0, 12, 7, 3, 10, 12, 15, 7]) }),
+    lane({ mode: 'transpose', rate: '1/16', len: 13, wave: 'square', oct: 0, cut: 1400, res: 6, env: .4, dec: .12, gate: .35, evolve: 'rot4', lvl: .3, pan: .5, send: .45, steps: st16([2, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 0], [12, 0, 19, 15, 0, 12, 0, 22, 19, 0, 15, 12, 0]) }),
+    lane({ mode: 'gate', rate: '1/4', wave: 'supersaw', det: 20, oct: 0, cut: 1300, res: 2, env: 0, gate: .98, att: .4, rel: .8, pdepth: .3, prate: 1, pshape: 'sine', ptarget: 'amp', lvl: .3, pan: -.3, send: .2, steps: st16(Array(16).fill(1)) })] },
+  'Chiptune quest': { bpm: 150, swing: 0, root: 0, scale: 'major', held: [64, 67, 72, 60], fx: { dtime: '1/8', dfb: .2, dmix: .3, verb: .08 },
+    desc: '8-bit game music. Very fast arpeggios fake chords on a single voice, the way old consoles did with only three or four channels, plus a square-wave lead, a triangle bass and noise drums.',
+    tip: 'Hold different chords and the 1/32 arpeggio turns each into that shimmering game chord. Switch Key to A and Scale to Minor for the boss level.', lanes: [
+    lane({ mode: 'arp', rate: '1/32', wave: 'pulse', cut: 9000, res: .7, env: 0, gate: .9, att: .001, rel: .02, order: 'up', aoct: 1, lvl: .3, pan: -.2, send: .1, steps: st16(Array(16).fill(1)) }),
+    lane({ mode: 'free', rate: '1/8', wave: 'square', oct: 0, cut: 7000, res: .7, env: 0, gate: .8, att: .001, rel: .05, lvl: .32, pan: .2, send: .25, steps: st16([2, 0, 1, 1, 2, 0, 1, 1, 2, 0, 1, 1, 2, 1, 1, 0], [0, 0, 4, 7, 12, 0, 11, 7, 9, 0, 7, 4, 5, 4, 2, 0]) }),
+    lane({ mode: 'transpose', rate: '1/8', wave: 'triangle', oct: -1, cut: 5000, res: .7, env: 0, gate: .7, att: .001, rel: .03, lvl: .6, send: 0, steps: st16(Array(16).fill(1), R4([-12, 0, -12, 0])) }),
+    lane({ mode: 'free', rate: '1/16', wave: 'noise', ftype: 'bandpass', cut: 4000, res: 1.5, env: .3, dec: .04, gate: .2, att: .001, rel: .05, lvl: .26, send: 0, steps: st16([1, 0, 1, 0, 2, 0, 1, 0, 1, 0, 1, 0, 2, 0, 1, 1]) })] },
+  'Dub echo': { bpm: 76, swing: .1, root: 7, scale: 'minor', held: [62, 65, 70, 55], fx: { dtime: '1/8 dotted', dfb: .62, dmix: 1, verb: .3 },
+    desc: 'Dub reggae builds songs out of echo: offbeat chord skanks, deep round bass, and single hits thrown into long repeating delays.',
+    tip: 'Raise Echo repeats under Echo and room towards 80%, then ride a thread’s Echo send. That is the classic dub move.', lanes: [
+    lane({ mode: 'chord', rate: '1/8', wave: 'pulse', cut: 1500, res: 3, env: .4, dec: .08, gate: .18, att: .001, rel: .05, lvl: .38, pan: .2, send: .75, steps: st16(R4([0, 1, 0, 1]).map((g, i) => i === 15 ? 2 : g)) }),
+    lane({ mode: 'transpose', rate: '1/8', wave: 'sine', oct: -1, cut: 400, res: 1, env: .1, gate: .85, rel: .15, lvl: .7, send: 0, steps: st16([2, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], [-12, 0, 0, -12, 0, -5, 0, 0, -9, 0, 0, -7, 0, 0, -5, 0]) }),
+    lane({ mode: 'free', rate: '1/16', wave: 'noise', ftype: 'bandpass', cut: 2100, res: 9, env: .3, dec: .05, gate: .12, att: .001, rel: .06, lvl: .45, pan: -.4, send: .95, steps: st16([0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0]) }),
+    lane({ mode: 'free', rate: '1/16', wave: 'sine', oct: -1, cut: 2500, res: 1, env: 0, gate: .5, att: .001, rel: .25, pdrop: 24, pdec: .05, lvl: .7, send: 0, steps: st16([0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0], Array(16).fill(-26)) })] },
+  'Music box lullaby': { bpm: 72, swing: 0, root: 5, scale: 'major', held: [60, 65, 69, 53], fx: { dtime: '1/4', dfb: .35, dmix: .6, verb: .38 },
+    desc: 'A wind-up music box: a bell-like melody over a slow rocking arpeggio and a soft pad that swells and fades.',
+    tip: 'Lower the Tempo to 60 and raise Room for a sleepier version.', lanes: [
+    lane({ mode: 'free', rate: '1/8', wave: 'sine', oct: 1, cut: 8000, res: .7, env: 0, gate: .2, att: .001, rel: .9, lvl: .4, pan: .2, send: .45, steps: st16([2, 0, 1, 1, 2, 0, 1, 0, 2, 1, 1, 1, 2, 0, 0, 0], [12, 0, 9, 7, 5, 0, 7, 0, 9, 7, 5, 4, 5, 0, 0, 0]) }),
+    lane({ mode: 'arp', rate: '1/8', wave: 'triangle', cut: 3000, res: 1, env: .2, dec: .2, gate: .3, rel: .6, order: 'updown', aoct: 1, lvl: .32, pan: -.2, send: .3, steps: st16(Array(16).fill(1)) }),
+    lane({ mode: 'gate', rate: '1/4', wave: 'sine', cut: 2000, res: .7, env: 0, gate: .98, att: .5, rel: 1, pdepth: .4, prate: 0, pshape: 'sine', ptarget: 'amp', lvl: .28, send: .1, steps: st16(Array(16).fill(1)) })] },
+  'Tremolo cathedral': { bpm: 66, swing: 0, root: 2, scale: 'dorian', held: [57, 62, 65, 69, 50], fx: { dtime: '1/4', dfb: .45, dmix: .5, verb: .55 },
+    desc: 'Held chords chopped by tempo-synced tremolo, a triplet square pulse on one pad and a slow sine swell on another, in a big stone room.',
+    tip: 'Change one pad’s pulse Rate while the other stays put and listen to the cross-rhythm.', lanes: [
+    lane({ mode: 'gate', rate: '1/4', wave: 'supersaw', det: 18, cut: 2600, res: 2, env: 0, gate: .98, att: .05, rel: .5, pdepth: .75, prate: 5, pshape: 'square', ptarget: 'amp', lvl: .36, pan: -.2, send: .2, steps: st16(Array(16).fill(1)) }),
+    lane({ mode: 'gate', rate: '1/4', wave: 'saw', uni: 3, det: 12, oct: -1, cut: 900, res: 3, env: 0, gate: .98, att: .3, rel: .8, pdepth: .55, prate: 2, pshape: 'sine', ptarget: 'both', lvl: .34, pan: .2, send: .1, steps: st16(Array(16).fill(1)) }),
+    lane({ mode: 'arp', rate: '1/8T', wave: 'triangle', oct: 1, cut: 3200, res: 2, env: .3, dec: .2, gate: .35, rel: .6, order: 'random', aoct: 2, chance: .6, lvl: .3, send: .6, steps: st16(Array(16).fill(1)) })] }
+  ,'Minimal techno': { bpm: 128, swing: .03, root: 2, scale: 'minor', held: [50], fx: { dtime: '1/8 dotted', dfb: .45, dmix: .6, verb: .2 },
+    desc: 'A few small parts repeating with tiny changes. The hats mutate, the rim shot rotates around a 7-step cycle, and the bass filter opens and closes over two bars.',
+    tip: 'Use the pad arrows to select thread D (the bass) and ride K1 cutoff and K2 resonance.', lanes: [
+    lane({ mode: 'free', rate: '1/16', wave: 'sine', oct: -1, cut: 4000, res: .7, env: 0, gate: .5, att: .001, rel: .18, pdrop: 28, pdec: .04, lvl: .9, send: 0, steps: st16(euclid(4, 16, 0, 0), Array(16).fill(-26)) }),
+    lane({ mode: 'free', rate: '1/16', wave: 'noise', ftype: 'highpass', cut: 8000, res: 2, env: .1, dec: .03, gate: .1, att: .001, rel: .04, evolve: 'mut1', lvl: .28, pan: -.25, send: .05, steps: st16(R4([0, 0, 2, 1])) }),
+    lane({ mode: 'free', rate: '1/16', len: 7, wave: 'noise', ftype: 'bandpass', cut: 1800, res: 10, env: .2, dec: .03, gate: .08, att: .001, rel: .05, chance: .85, evolve: 'rot2', lvl: .38, pan: .4, send: .45, steps: st16(euclid(3, 7, 0, 0)) }),
+    lane({ mode: 'transpose', rate: '1/16', wave: 'saw', oct: -1, cut: 300, res: 14, env: .4, dec: .12, gate: .4, pdepth: .55, prate: 0, pshape: 'sine', ptarget: 'cutoff', lvl: .55, send: .1, steps: st16(euclid(7, 16, 1, 2), [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -12, 0]) })] },
+  'Gamelan interlock': { bpm: 100, swing: 0, root: 4, scale: 'minor pentatonic', held: [52], fx: { dtime: '1/4', dfb: .3, dmix: .4, verb: .35 },
+    desc: 'Interlocking parts in the spirit of Balinese gamelan kotekan. Two threads each play every other note, and only together do they make the fast melody. A slow core melody and a gong stroke mark the cycle.',
+    tip: 'Mute thread A or B to hear how full of holes each half is on its own.', lanes: [
+    lane({ mode: 'free', rate: '1/16', wave: 'sine', oct: 1, cut: 7000, res: 1, env: 0, gate: .5, att: .001, rel: .5, pdrop: 3, pdec: .01, lvl: .42, pan: -.5, send: .2, steps: st16(R4([2, 0, 1, 0]).map((g, i) => i % 2 ? 0 : g), [0, 0, 5, 0, 5, 0, 0, 0, 7, 0, 12, 0, 7, 0, 3, 0]) }),
+    lane({ mode: 'free', rate: '1/16', wave: 'triangle', oct: 1, cut: 7000, res: 1, env: 0, gate: .5, att: .001, rel: .5, pdrop: 3, pdec: .01, lvl: .42, pan: .5, send: .2, steps: st16(Array(16).fill(1).map((g, i) => i % 2 ? 1 : 0), [0, 3, 0, 7, 0, 3, 0, 3, 0, 10, 0, 10, 0, 5, 0, 5]) }),
+    lane({ mode: 'free', rate: '1/4', wave: 'triangle', cut: 3000, res: 1, env: 0, gate: .9, rel: .8, lvl: .4, send: .2, steps: st16([2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1], [0, 3, 7, 5, 3, 0, -2, 0, 0, 3, 7, 10, 7, 5, 3, 0]) }),
+    lane({ mode: 'free', rate: '1/4', wave: 'sine', oct: -1, cut: 1500, res: 1, env: 0, gate: .5, att: .01, rel: 2, pdrop: 2, pdec: .2, lvl: .55, send: .3, steps: st16([2], [-12]) })] },
+  'Trance gate': { bpm: 138, swing: 0, root: 9, scale: 'minor', held: [60, 64, 67, 57], fx: { dtime: '1/8 dotted', dfb: .5, dmix: .7, verb: .3 },
+    desc: 'A huge held supersaw chord chopped into a 16th-note rhythm, a soaring up-and-down arpeggio, an offbeat bass and a four-on-the-floor kick.',
+    tip: 'Hold big chords and change them every bar. Turn the gate thread’s Gate length down for a tighter chop.', lanes: [
+    lane({ mode: 'gate', rate: '1/16', wave: 'supersaw', det: 24, cut: 3200, res: 2, env: .3, dec: .1, gate: .55, att: .002, rel: .05, lvl: .38, send: .3, steps: st16([2, 0, 1, 1, 0, 1, 1, 0, 2, 1, 0, 1, 1, 0, 1, 1]) }),
+    lane({ mode: 'free', rate: '1/16', wave: 'sine', oct: -1, cut: 4000, res: .7, env: 0, gate: .5, att: .001, rel: .18, pdrop: 30, pdec: .04, lvl: .85, send: 0, steps: st16(euclid(4, 16, 0, 0), Array(16).fill(-24)) }),
+    lane({ mode: 'arp', rate: '1/16', wave: 'saw', uni: 2, det: 8, cut: 2200, res: 6, env: .4, dec: .12, gate: .3, order: 'updown', aoct: 2, chance: .92, lvl: .3, pan: .3, send: .5, steps: st16(Array(16).fill(1).map((g, i) => i % 4 ? 1 : 2)) }),
+    lane({ mode: 'transpose', rate: '1/16', wave: 'saw', oct: -1, cut: 500, res: 5, env: .5, dec: .1, gate: .5, lvl: .5, send: 0, steps: st16(R4([0, 0, 1, 0]), Array(16).fill(-12)) })] },
+  'Lo-fi beat': { bpm: 80, swing: .3, root: 5, scale: 'major', held: [57, 60, 64, 67, 53], fx: { dtime: '1/4', dfb: .3, dmix: .4, verb: .25 },
+    desc: 'A late-night lo-fi hip-hop loop: heavy swing, soft muffled chords with a slight wobble, a lazy hi-hat that skips now and then, and a round bass.',
+    tip: 'Push Swing up to 40% and the whole thing gets sleepier and further behind the beat.', lanes: [
+    lane({ mode: 'chord', rate: '1/8', wave: 'triangle', cut: 1100, res: 1, env: .2, dec: .3, gate: .7, att: .01, rel: .4, pdepth: .15, prate: 3, pshape: 'sine', ptarget: 'amp', lvl: 0.33, send: .25, steps: st16([2, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0]) }),
+    lane({ mode: 'free', rate: '1/16', wave: 'sine', oct: -1, cut: 3000, res: .7, env: 0, gate: .5, att: .001, rel: .2, pdrop: 20, pdec: .05, lvl: 0.66, send: 0, steps: st16([2, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0], Array(16).fill(-26)) }),
+    lane({ mode: 'free', rate: '1/16', wave: 'noise', ftype: 'bandpass', cut: 1600, res: 2, env: .2, dec: .05, gate: .2, att: .001, rel: .12, lvl: 0.27, pan: .1, send: .15, steps: st16([0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 1]) }),
+    lane({ mode: 'transpose', rate: '1/8', wave: 'sine', oct: -1, cut: 600, res: 1, env: .1, gate: .8, rel: .1, lvl: 0.47, send: 0, steps: st16([2, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], [-12, 0, 0, -12, 0, 0, 0, 0, -5, 0, 0, -5, 0, 0, -3, 0]) })] },
+  'Synthwave sunset': { bpm: 100, swing: 0, root: 4, scale: 'minor', held: [59, 64, 67, 52], fx: { dtime: '1/8 dotted', dfb: .45, dmix: .6, verb: .4 },
+    desc: 'A 1980s night-drive sound: a driving octave-jumping bassline, a wide slow-attack pad, a bright arpeggio and a big snare that blooms in the room.',
+    tip: 'Move between minor chords a step apart (Em, D, C) for that neon-highway feel.', lanes: [
+    lane({ mode: 'transpose', rate: '1/16', wave: 'saw', uni: 2, det: 6, oct: -1, cut: 650, res: 4, env: .45, dec: .12, gate: .5, lvl: .5, send: 0, steps: st16(Array(16).fill(1).map((g, i) => i % 4 ? 1 : 2), R4([-12, 0, -12, 0])) }),
+    lane({ mode: 'gate', rate: '1/4', wave: 'supersaw', det: 26, cut: 2100, res: 2, env: 0, gate: .98, att: .25, rel: .6, lvl: .3, send: .2, steps: st16(Array(16).fill(1)) }),
+    lane({ mode: 'arp', rate: '1/16', wave: 'pulse', oct: 1, cut: 2600, res: 3, env: .4, dec: .12, gate: .35, order: 'up', aoct: 2, lvl: .28, pan: .35, send: .5, steps: st16(Array(16).fill(1)) }),
+    lane({ mode: 'free', rate: '1/16', wave: 'noise', ftype: 'bandpass', cut: 1400, res: 1.5, env: .3, dec: .08, gate: .3, att: .001, rel: .35, lvl: .42, send: .25, steps: st16([0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0]) })] },
+  'Rain on a tin roof': { bpm: 90, swing: 0, root: 9, scale: 'major pentatonic', held: [57, 64, 69], fx: { dtime: '1/8 dotted', dfb: .55, dmix: .7, verb: .5 },
+    desc: 'An ambient weather study: resonant noise clicks for drips on metal, high plinks that fall at random, gusts of rain hiss and a warm drone underneath. Chance and mutation mean no two minutes are alike.',
+    tip: 'Raise Chance on the two drip threads to turn the drizzle into a downpour.', lanes: [
+    lane({ mode: 'free', rate: '1/16', wave: 'noise', ftype: 'bandpass', cut: 3600, res: 18, env: .3, dec: .02, gate: .05, att: .001, rel: .05, chance: .3, evolve: 'mut2', lvl: .4, pan: -.4, send: .3, steps: st16(Array(16).fill(1)) }),
+    lane({ mode: 'free', rate: '1/16', len: 11, wave: 'sine', oct: 2, cut: 9000, res: 1, env: 0, gate: .2, att: .001, rel: .4, pdrop: 12, pdec: .01, chance: .35, evolve: 'mut1', lvl: .22, pan: .5, send: .55, steps: st16(Array(11).fill(1), [0, 4, 9, 7, 12, 2, 9, 4, 7, 0, 12]) }),
+    lane({ mode: 'gate', rate: '1/4', wave: 'noise', ftype: 'lowpass', cut: 2500, res: 1, env: 0, gate: .98, att: .5, rel: 1, pdepth: .6, prate: 0, pshape: 'sine', ptarget: 'both', lvl: .14, send: 0, steps: st16(Array(16).fill(1)) }),
+    lane({ mode: 'gate', rate: '1/4', wave: 'sine', oct: -1, cut: 900, res: 1, env: 0, gate: .98, att: .8, rel: 1.5, lvl: .32, send: .1, steps: st16(Array(16).fill(1)) })] },
+  'Clockwork': { bpm: 108, swing: 0, root: 0, scale: 'major', held: [60, 64, 67, 72], fx: { dtime: '1/16', dfb: .2, dmix: .3, verb: .15 },
+    desc: 'A mechanical clock: a dry tick on every other sixteenth, a lower tock that stutters like an escapement, a music-box arpeggio, and a quick winding ratchet at the end of each bar.',
+    tip: 'Set Swing above 20% and the clock starts limping, a nice way to hear exactly what swing does.', lanes: [
+    lane({ mode: 'free', rate: '1/16', wave: 'noise', ftype: 'highpass', cut: 9000, res: 4, env: 0, gate: .04, att: .001, rel: .02, lvl: 0.58, pan: -.5, send: 0, steps: st16(R4([2, 0, 1, 0])) }),
+    lane({ mode: 'free', rate: '1/16', wave: 'sine', cut: 4000, res: 1, env: 0, gate: .1, att: .001, rel: .08, pdrop: 5, pdec: .01, lvl: 0.81, pan: .5, send: 0, steps: st16([0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0], Array(16).fill(-12), [1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]) }),
+    lane({ mode: 'arp', rate: '1/16', wave: 'sine', oct: 1, cut: 8000, res: 1, env: 0, gate: .2, att: .001, rel: .5, order: 'up', aoct: 2, lvl: 0.54, send: .3, steps: st16(Array(16).fill(1).map((g, i) => i % 4 ? 1 : 2)) }),
+    lane({ mode: 'free', rate: '1/16', wave: 'square', cut: 3000, res: 4, env: .3, dec: .02, gate: .3, att: .001, rel: .02, lvl: 0.32, pan: .2, send: .1, steps: st16([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 24, 19], [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 4, 4]) })] },
+  'Heartbeat': { bpm: 62, swing: 0, root: 2, scale: 'dorian', held: [57, 62, 65, 50], fx: { dtime: '1/4 dotted', dfb: .4, dmix: .5, verb: .45 },
+    desc: 'A slow heartbeat (two thumps close together, then rest), a pad breathing in and out over two bars, and sparse bells. A study in very slow pulses.',
+    tip: 'Raise the Tempo gradually while it plays and feel the tension rise.', lanes: [
+    lane({ mode: 'free', rate: '1/16', wave: 'sine', oct: -1, cut: 400, res: 1, env: 0, gate: .5, att: .002, rel: .25, pdrop: 10, pdec: .06, lvl: .9, send: 0, steps: st16([2, 0, 1, 0], Array(16).fill(-26)) }),
+    lane({ mode: 'gate', rate: '1/4', wave: 'saw', uni: 3, det: 14, cut: 900, res: 2, env: 0, gate: .98, att: .3, rel: .8, pdepth: .6, prate: 0, pshape: 'sine', ptarget: 'both', lvl: .35, send: .15, steps: st16(Array(16).fill(1)) }),
+    lane({ mode: 'free', rate: '1/4', wave: 'sine', oct: 1, cut: 8000, res: 1, env: 0, gate: .3, att: .001, rel: 1.5, chance: .5, evolve: 'mut1', lvl: .3, pan: .4, send: .5, steps: st16([1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0], [9, 0, 14, 0, 0, 12, 0, 7, 5, 0, 0, 9, 0, 2, 0, 0]) }),
+    lane({ mode: 'arp', rate: '1/8T', wave: 'triangle', oct: 1, cut: 2500, res: 2, env: .2, dec: .2, gate: .3, rel: .6, order: 'random', aoct: 2, chance: .35, lvl: .22, pan: -.4, send: .6, steps: st16(Array(16).fill(1)) })] },
+  'Bossa sketch': { bpm: 120, swing: .06, root: 2, scale: 'major', held: [61, 64, 66, 69, 50], fx: { dtime: '1/8 dotted', dfb: .25, dmix: .35, verb: .22 },
+    desc: 'The rim-click pattern that drives bossa nova, a root-and-fifth bass that anticipates the beat, gentle syncopated chords and a soft shaker.',
+    tip: 'Try major-seventh and ninth chords. Bossa harmony loves them.', lanes: [
+    lane({ mode: 'free', rate: '1/16', wave: 'noise', ftype: 'bandpass', cut: 2200, res: 8, env: .2, dec: .03, gate: .08, att: .001, rel: .05, lvl: .42, pan: .3, send: .1, steps: st16([2, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0]) }),
+    lane({ mode: 'transpose', rate: '1/16', wave: 'sine', oct: -1, cut: 700, res: 1, env: .1, gate: .85, rel: .12, lvl: .6, send: 0, steps: st16([2, 0, 0, 0, 0, 0, 1, 0, 2, 0, 0, 0, 0, 0, 1, 0], [-12, 0, 0, 0, 0, 0, -5, 0, -12, 0, 0, 0, 0, 0, -5, 0]) }),
+    lane({ mode: 'chord', rate: '1/16', wave: 'triangle', cut: 1600, res: 1, env: .2, dec: .2, gate: .35, att: .005, rel: .25, lvl: .36, pan: -.2, send: .2, steps: st16([2, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0]) }),
+    lane({ mode: 'free', rate: '1/16', wave: 'noise', ftype: 'highpass', cut: 5500, res: 1, env: .2, dec: .04, gate: .15, att: .004, rel: .05, chance: .95, lvl: .14, pan: -.4, send: 0, steps: st16(R4([1, 1, 2, 1])) })] },
+  'Arpeggio cascade': { bpm: 96, swing: 0, root: 0, scale: 'major', held: [60, 64, 67, 71, 74], fx: { dtime: '1/8 dotted', dfb: .45, dmix: .6, verb: .35 },
+    desc: 'Four arpeggiators on the same chord at four speeds and in four directions (eighths, eighth triplets, sixteenths and sixteenth triplets), so the notes tumble against each other like water over rocks.',
+    tip: 'Change chords slowly. Every thread re-voices at once and the whole cascade changes colour.', lanes: [
+    lane({ mode: 'arp', rate: '1/8', wave: 'triangle', cut: 3000, res: 2, env: .3, dec: .2, gate: .5, rel: .4, order: 'up', aoct: 1, lvl: 0.64, pan: -.6, send: .3, steps: st16(Array(16).fill(1).map((g, i) => i % 4 ? 1 : 2)) }),
+    lane({ mode: 'arp', rate: '1/8T', wave: 'sine', oct: 1, cut: 6000, res: 1, env: .2, dec: .2, gate: .4, rel: .5, order: 'down', aoct: 2, lvl: 0.54, pan: .6, send: .4, steps: st16(Array(16).fill(1)) }),
+    lane({ mode: 'arp', rate: '1/16', len: 12, wave: 'pulse', cut: 2200, res: 3, env: .4, dec: .1, gate: .3, rel: .2, order: 'updown', aoct: 2, lvl: 0.35, pan: -.2, send: .45, steps: st16(Array(12).fill(1)) }),
+    lane({ mode: 'arp', rate: '1/16T', wave: 'sine', oct: 1, cut: 8000, res: 1, env: 0, gate: .25, rel: .5, order: 'random', aoct: 3, chance: .5, lvl: 0.35, pan: .25, send: .7, steps: st16(Array(16).fill(1)) })] }
+  ,'Bulería compás': { bpm: 120, swing: 0, root: 9, scale: 'phrygian dominant', held: [61, 64, 69, 57], fx: { dtime: '1/8', dfb: .15, dmix: .2, verb: .28 },
+    desc: 'Flamenco’s 12-count compás for bulerías, accented on 12, 3, 6, 8 and 10 (the bright accent steps). Palmas (hand claps) mark the accents, the cajón answers, the guitar strums rasgueado flurries (the ratchets), and a falseta runs down the Phrygian dominant scale.',
+    tip: 'Hold A major, then B♭ major, then back to A: the flamenco cadence. The strums and the falseta follow your chord.', lanes: [
+    lane({ mode: 'free', rate: '1/8', len: 12, wave: 'noise', ftype: 'bandpass', cut: 1500, res: 1.6, env: .2, dec: .03, gate: .12, att: .001, rel: .06, lvl: .42, pan: -.25, send: .05, steps: st16([2, 0, 1, 2, 0, 1, 2, 0, 2, 0, 2, 0]) }),
+    lane({ mode: 'free', rate: '1/8', len: 12, wave: 'sine', oct: -1, cut: 900, res: 1, env: 0, gate: .4, att: .001, rel: .15, pdrop: 16, pdec: .03, lvl: .75, send: 0, steps: st16([0, 0, 0, 2, 0, 0, 1, 0, 0, 0, 2, 0], Array(16).fill(-12)) }),
+    lane({ mode: 'chord', rate: '1/8', len: 12, wave: 'saw', cut: 2600, res: 2, env: .5, dec: .08, gate: .25, att: .001, rel: .15, lvl: .3, pan: .2, send: .15, steps: st16([2, 0, 0, 2, 0, 0, 2, 0, 2, 0, 2, 0], [], [4, 1, 1, 3, 1, 1, 4, 1, 2, 1, 3, 1]) }),
+    lane({ mode: 'transpose', rate: '1/8', len: 12, wave: 'triangle', cut: 2800, res: 2, env: .5, dec: .12, gate: .5, rel: .3, lvl: .42, pan: -.15, send: .2, steps: st16([2, 1, 1, 2, 1, 1, 2, 1, 2, 1, 2, 1], [12, 13, 12, 10, 8, 7, 8, 5, 4, 5, 1, 0]) })] },
+  'Rumba flamenca': { bpm: 104, swing: .04, root: 9, scale: 'harmonic minor', held: [60, 64, 69, 57], fx: { dtime: '1/8', dfb: .2, dmix: .25, verb: .22 },
+    desc: 'The rumba catalana that grew up in Barcelona’s Romani (gitano) neighbourhoods in the 1950s and later travelled the world: a percussive guitar strum with a doubled chop on 2 and 4, palmas on the backbeat, a root-and-fifth bass and the cajón.',
+    tip: 'Play the Andalusian cadence, A minor, G, F, E, holding each chord for a bar.', lanes: [
+    lane({ mode: 'chord', rate: '1/16', wave: 'triangle', cut: 2200, res: 1.5, env: .5, dec: .06, gate: .3, att: .001, rel: .12, lvl: .34, pan: .15, send: .1, steps: st16(R4([2, 0, 1, 1]), [], [1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1]) }),
+    lane({ mode: 'free', rate: '1/16', wave: 'noise', ftype: 'bandpass', cut: 1400, res: 1.6, env: .2, dec: .03, gate: .12, att: .001, rel: .06, lvl: .4, pan: -.3, send: .05, steps: st16([0, 0, 0, 0, 2, 0, 0, 1, 0, 0, 0, 0, 2, 0, 1, 0]) }),
+    lane({ mode: 'transpose', rate: '1/16', wave: 'sine', oct: -1, cut: 700, res: 1, env: .1, gate: .8, rel: .1, lvl: .6, send: 0, steps: st16([2, 0, 0, 1, 0, 0, 1, 0, 2, 0, 0, 1, 0, 0, 1, 0], [-12, 0, 0, -12, 0, 0, -5, 0, -12, 0, 0, -12, 0, 0, -5, 0]) }),
+    lane({ mode: 'free', rate: '1/16', wave: 'sine', oct: -1, cut: 1200, res: 1, env: 0, gate: .4, att: .001, rel: .15, pdrop: 18, pdec: .03, lvl: .7, send: 0, steps: st16([2, 0, 0, 0, 0, 0, 1, 0, 2, 0, 0, 1, 0, 0, 1, 0], Array(16).fill(-12)) })] },
+  'Jazz manouche': { bpm: 180, swing: .3, root: 9, scale: 'harmonic minor', held: [60, 64, 66, 57], fx: { dtime: '1/8', dfb: .15, dmix: .15, verb: .18 },
+    desc: 'The swing style the Romani guitarist Django Reinhardt created in 1930s Paris. The rhythm guitar’s “la pompe” chops sharply on beats 2 and 4, a bass walks up to the next bar, and triplet arpeggio runs echo the soloists.',
+    tip: 'Play minor-sixth chords (A minor with an F♯ on top) and diminished chords. They are the sound of the style.', lanes: [
+    lane({ mode: 'chord', rate: '1/8', len: 8, wave: 'saw', cut: 2800, res: 1.5, env: .6, dec: .05, gate: .15, att: .001, rel: .06, lvl: .34, pan: -.2, send: .05, steps: st16([1, 0, 2, 0, 1, 0, 2, 0], [], [1, 1, 2, 1, 1, 1, 2, 1]) }),
+    lane({ mode: 'transpose', rate: '1/4', len: 4, wave: 'triangle', oct: -1, cut: 900, res: 1, env: .2, dec: .1, gate: .7, rel: .1, lvl: .6, send: 0, steps: st16([2, 1, 1, 1], [-12, -9, -5, -1]) }),
+    lane({ mode: 'arp', rate: '1/8T', len: 12, wave: 'triangle', cut: 3500, res: 2, env: .3, dec: .1, gate: .5, rel: .2, order: 'updown', aoct: 2, chance: .75, lvl: .3, pan: .3, send: .25, steps: st16(R4([2, 1, 1])) })] },
+  'Balkan brass 7/8': { bpm: 140, swing: 0, root: 2, scale: 'phrygian dominant', held: [50], fx: { dtime: '1/8', dfb: .2, dmix: .3, verb: .25 },
+    desc: 'Inspired by the Romani brass bands of Serbia, North Macedonia and Romania, in a Balkan 7/8 grouped 2+2+3. The big tapan drum’s mallet and thin stick, an oom-pah tuba, and a trumpet line in the Phrygian dominant scale.',
+    tip: 'Count 1-2, 1-2, 1-2-3. Then set the stick thread’s length to 9 for a 2+2+2+3 feel against it.', lanes: [
+    lane({ mode: 'free', rate: '1/8', len: 7, wave: 'sine', cut: 1200, res: 1, env: 0, gate: .5, att: .001, rel: .25, pdrop: 14, pdec: .04, lvl: 0.72, send: 0, steps: st16([2, 0, 1, 0, 1, 0, 0], Array(16).fill(-24)) }),
+    lane({ mode: 'free', rate: '1/8', len: 7, wave: 'noise', ftype: 'bandpass', cut: 3200, res: 3, env: .2, dec: .02, gate: .08, att: .001, rel: .03, lvl: 0.27, pan: .3, send: .05, steps: st16([0, 1, 0, 1, 0, 1, 1], [], [1, 1, 1, 1, 1, 1, 2]) }),
+    lane({ mode: 'transpose', rate: '1/8', len: 7, wave: 'saw', oct: -1, cut: 450, res: 2, env: .4, dec: .12, gate: .6, lvl: 0.45, send: 0, steps: st16([2, 0, 1, 0, 1, 0, 0], [-12, 0, -5, 0, -5, 0, 0]) }),
+    lane({ mode: 'free', rate: '1/8', len: 14, wave: 'saw', uni: 2, det: 6, cut: 2400, res: 3, env: .3, dec: .2, gate: .8, att: .02, rel: .1, lvl: 0.29, pan: -.2, send: .2, steps: st16([2, 1, 2, 1, 2, 1, 1, 2, 1, 2, 1, 2, 1, 1], [12, 13, 16, 13, 12, 10, 8, 10, 8, 7, 5, 4, 1, 0]) })] },
+  'Evening raga (Yaman)': { bpm: 60, swing: 0, root: 1, scale: 'lydian', held: [], fx: { dtime: '1/4', dfb: .3, dmix: .35, verb: .5 },
+    desc: 'A loose sketch in the spirit of Raag Yaman, a Hindustani evening raga whose scale matches the Western Lydian mode (a raised fourth). The tanpura drone cycles Pa, Sa, Sa and low Sa. A melody slides into its notes, opening with Ni Re Ga, and slowly varies itself. A harp-like swarmandal shimmer rises now and then.',
+    tip: 'Leave it running and the melody’s Evolve keeps finding new phrases. Lower the Tempo for a slower, alap-like mood.', lanes: [
+    lane({ mode: 'free', rate: '1/4', len: 4, wave: 'saw', uni: 2, det: 4, oct: -1, cut: 2200, res: 2, env: 0, gate: .98, att: .02, rel: 2.5, lvl: 0.46, pan: -.2, send: .05, steps: st16([1, 1, 1, 2], [7, 12, 12, 0]) }),
+    lane({ mode: 'free', rate: '1/8', len: 16, wave: 'saw', cut: 1800, res: 5, env: .5, dec: .25, gate: .85, att: .01, rel: .4, pdrop: 1.5, pdec: .12, chance: .9, evolve: 'mut1', lvl: 0.52, pan: .15, send: .3, steps: st16([1, 1, 2, 0, 1, 1, 1, 0, 1, 1, 2, 0, 1, 1, 1, 1], [-1, 2, 4, 0, 6, 4, 2, 0, 4, 6, 9, 0, 7, 6, 4, 2]) }),
+    lane({ mode: 'free', rate: '1/16', len: 16, wave: 'sine', oct: 1, cut: 9000, res: 1, env: 0, gate: .3, att: .001, rel: 1, chance: .55, lvl: 0.26, pan: .4, send: .6, steps: st16([1, 1, 1, 1, 1, 1, 1, 1], [0, 2, 4, 6, 7, 9, 11, 12]) })] },
+  'Teentaal tabla': { bpm: 60, swing: 0, root: 0, scale: 'dorian', held: [], fx: { dtime: '1/4', dfb: .2, dmix: .2, verb: .3 },
+    desc: 'The 16-beat cycle at the heart of Hindustani tabla, divided 4+4+4+4: Dha Dhin Dhin Dha, Dha Dhin Dhin Dha, Dha Tin Tin Ta, Ta Dhin Dhin Dha. The bass drum (bayan) drops out on beats 10 to 13, the khali or “empty” part, while the treble drum (dayan) keeps ringing, and sam, beat 1, is accented. A lehra melody loop on harmonium circles the cycle over a tanpura drone.',
+    tip: 'Mute the bayan thread to hear the dayan alone, then bring it back and listen for the khali gap.', lanes: [
+    lane({ mode: 'free', rate: '1/8', len: 16, wave: 'sine', cut: 700, res: 1, env: 0, gate: .6, att: .001, rel: .35, pdrop: 5, pdec: .15, lvl: 0.59, send: .05, steps: st16([2, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1], Array(16).fill(-24)) }),
+    lane({ mode: 'free', rate: '1/8', len: 16, wave: 'triangle', cut: 5000, res: 1, env: 0, gate: .3, att: .001, rel: .22, pdrop: .7, pdec: .02, lvl: 0.36, pan: .1, send: .1, steps: st16([2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1], [], [1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 2]) }),
+    lane({ mode: 'free', rate: '1/8', len: 16, wave: 'square', uni: 2, det: 5, cut: 1800, res: 1, env: 0, gate: .95, att: .02, rel: .2, lvl: 0.22, pan: -.25, send: .2, steps: st16([2, 0, 1, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1, 0, 1, 0], [0, 0, 2, 3, 5, 0, 7, 0, 9, 7, 5, 3, 2, 0, 0, 0]) }),
+    lane({ mode: 'free', rate: '1/4', len: 4, wave: 'saw', uni: 2, det: 4, oct: -1, cut: 2200, res: 2, env: 0, gate: .98, att: .02, rel: 2.5, lvl: 0.22, pan: .25, send: .05, steps: st16([1, 1, 1, 2], [7, 12, 12, 0]) })] },
+  'West African bell': { bpm: 110, swing: 0, root: 0, scale: 'minor pentatonic', held: [], fx: { dtime: '1/8', dfb: .15, dmix: .15, verb: .2 },
+    desc: 'The 12-pulse “standard bell pattern” heard across West and Central Africa, seven strokes in twelve, like the gankogui bell in Ewe drumming. A rattle marks the beat, a high drum plays the offbeats, and a lead drum improvises by mutating its own pattern.',
+    tip: 'Use ⟵ and ⟶ on the bell thread to rotate the pattern. The same seven strokes from a new starting point feel completely different against the rattle.', lanes: [
+    lane({ mode: 'free', rate: '1/8T', len: 12, wave: 'square', ftype: 'bandpass', cut: 2200, res: 5, env: 0, gate: .3, att: .001, rel: .15, pdrop: 1, pdec: .005, lvl: .34, pan: -.3, send: .1, steps: st16([2, 0, 1, 0, 1, 1, 0, 1, 0, 1, 0, 1], Array(16).fill(24)) }),
+    lane({ mode: 'free', rate: '1/8T', len: 12, wave: 'noise', ftype: 'highpass', cut: 5000, res: 1, env: .1, dec: .03, gate: .1, att: .002, rel: .05, lvl: .22, pan: .3, send: 0, steps: st16(R4([2, 0, 1])) }),
+    lane({ mode: 'free', rate: '1/8T', len: 12, wave: 'sine', cut: 3000, res: 1, env: 0, gate: .2, att: .001, rel: .1, pdrop: 8, pdec: .02, lvl: .3, pan: .15, send: 0, steps: st16(R4([0, 1, 1]), Array(16).fill(7)) }),
+    lane({ mode: 'free', rate: '1/8T', len: 12, wave: 'sine', cut: 2000, res: 1, env: 0, gate: .3, att: .001, rel: .2, pdrop: 10, pdec: .04, chance: .8, evolve: 'mut2', lvl: .55, pan: -.1, send: .05, steps: st16([2, 0, 1, 0, 0, 1, 2, 0, 1, 0, 1, 0], [-12, 0, -5, 0, 0, -12, -12, 0, -5, 0, 0, 0]) })] },
+  'Mbira interlock': { bpm: 96, swing: 0, root: 7, scale: 'mixolydian', held: [], fx: { dtime: '1/8 dotted', dfb: .3, dmix: .35, verb: .3 },
+    desc: 'Inspired by the mbira dzavadzimu of Zimbabwe’s Shona people. Two players’ parts, kushaura (leading) and kutsinhira (interlocking), weave between each other. A low thumb line holds the harmony, and the hosho shaker keeps the triple feel.',
+    tip: 'Mute either mbira part to hear how each one is only half of the melody.', lanes: [
+    lane({ mode: 'free', rate: '1/8T', len: 12, wave: 'triangle', cut: 4000, res: 2, env: 0, gate: .3, att: .001, rel: .7, pdrop: 2, pdec: .008, lvl: .42, pan: -.45, send: .2, steps: st16([2, 0, 1, 0, 1, 0, 2, 0, 1, 0, 1, 0], [7, 0, 12, 0, 9, 0, 5, 0, 9, 0, 4, 0]) }),
+    lane({ mode: 'free', rate: '1/8T', len: 12, wave: 'triangle', cut: 4000, res: 2, env: 0, gate: .3, att: .001, rel: .7, pdrop: 2, pdec: .008, lvl: .42, pan: .45, send: .2, steps: st16([0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1], [0, 2, 0, 4, 0, 2, 0, 7, 0, 5, 0, 4]) }),
+    lane({ mode: 'free', rate: '1/8T', len: 12, wave: 'triangle', oct: -1, cut: 1500, res: 1, env: 0, gate: .5, att: .001, rel: .8, pdrop: 1, pdec: .01, lvl: .5, send: .1, steps: st16([2, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0], [0, 0, 0, 5, 0, 0, -3, 0, 0, -5, 0, 0]) }),
+    lane({ mode: 'free', rate: '1/8T', len: 12, wave: 'noise', ftype: 'highpass', cut: 4500, res: 1, env: .1, dec: .03, gate: .15, att: .003, rel: .06, lvl: .22, pan: .1, send: 0, steps: st16(R4([2, 1, 1])) })] },
+  'Ethio-jazz': { bpm: 92, swing: 0, root: 0, scale: 'tizita minor', held: [60, 63, 67, 48], fx: { dtime: '1/8 dotted', dfb: .35, dmix: .45, verb: .25 },
+    desc: 'The sound of 1960s and 70s Addis Ababa pioneered by Mulatu Astatke, blending Ethiopian modes with jazz and funk. A bass ostinato and a vibraphone line in the Tizita minor scale (C D E♭ G A♭), offbeat horn-like stabs and a rolling triplet hi-hat.',
+    tip: 'Hold one minor chord and let the ostinato hypnotise. Small changes in the vibraphone’s Chance keep it alive.', lanes: [
+    lane({ mode: 'transpose', rate: '1/8T', len: 12, wave: 'square', oct: -1, cut: 600, res: 2, env: .3, dec: .1, gate: .6, lvl: .55, send: 0, steps: st16([2, 0, 1, 1, 0, 1, 2, 0, 1, 0, 1, 1], [0, 0, 0, 7, 0, 8, 0, 0, 3, 0, 2, 7]) }),
+    lane({ mode: 'free', rate: '1/8T', len: 12, wave: 'sine', cut: 8000, res: 1, env: 0, gate: .5, att: .001, rel: .8, pdepth: .35, prate: 4, pshape: 'sine', ptarget: 'amp', chance: .9, lvl: .4, pan: .25, send: .4, steps: st16([2, 0, 0, 1, 0, 1, 1, 0, 0, 1, 0, 0], [12, 0, 0, 8, 0, 7, 3, 0, 0, 2, 0, 0]) }),
+    lane({ mode: 'chord', rate: '1/8T', len: 12, wave: 'square', cut: 1800, res: 2, env: .5, dec: .1, gate: .3, att: .002, rel: .08, lvl: .3, pan: -.3, send: .25, steps: st16([0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 2]) }),
+    lane({ mode: 'free', rate: '1/8T', len: 12, wave: 'noise', ftype: 'highpass', cut: 7000, res: 1, env: .1, dec: .03, gate: .12, att: .002, rel: .04, lvl: .2, pan: .1, send: 0, steps: st16([2, 0, 1, 1, 0, 1, 2, 0, 1, 1, 0, 1]) })] },
+  'Gnawa trance': { bpm: 100, swing: 0, root: 7, scale: 'minor pentatonic', held: [], fx: { dtime: '1/8', dfb: .2, dmix: .2, verb: .25 },
+    desc: 'From Morocco: the iron krakeb castanets clatter a hypnotic triplet pattern, the three-string guembri bass repeats a pentatonic riff with a percussive thumb slap, and hand claps lock the beat. Gnawa is traditionally played through the night in lila ceremonies meant to lead listeners into trance.',
+    tip: 'Raise the Tempo very gradually, the way a Gnawa performance speeds up as the trance builds.', lanes: [
+    lane({ mode: 'free', rate: '1/8T', len: 12, wave: 'noise', ftype: 'bandpass', cut: 3800, res: 5, env: .3, dec: .02, gate: .1, att: .001, rel: .04, lvl: .34, pan: -.2, send: .05, steps: st16(R4([2, 0, 1]), [], R4([1, 1, 2])) }),
+    lane({ mode: 'free', rate: '1/8T', len: 12, wave: 'saw', cut: 700, res: 3, env: .5, dec: .1, gate: .5, att: .001, rel: .15, pdrop: 2, pdec: .02, lvl: .6, send: .05, steps: st16([2, 0, 1, 0, 1, 1, 2, 0, 1, 0, 1, 0], [-12, 0, -12, 0, -9, -7, -12, 0, -14, 0, -17, 0]) }),
+    lane({ mode: 'free', rate: '1/8T', len: 12, wave: 'noise', ftype: 'bandpass', cut: 1300, res: 1.6, env: .2, dec: .03, gate: .12, att: .001, rel: .06, lvl: .32, pan: .25, send: .1, steps: st16([2, 0, 0, 1, 0, 0, 2, 0, 0, 1, 0, 0]) }),
+    lane({ mode: 'free', rate: '1/8T', len: 12, wave: 'sine', cut: 1200, res: 1, env: 0, gate: .5, att: .001, rel: .25, pdrop: 12, pdec: .05, lvl: .6, send: 0, steps: st16([2, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0], Array(16).fill(-24)) })] }
+
+};
+const S = { bpm: 112, swing: .08, root: 9, scale: 'minor', latch: true, pedal: false, held: [], phys: new Set(), lanes: [], sel: 0, playing: false, rec: false, motion: 0, bend: 0, cursor: 0,
+  dtime: '1/8 dotted', dfb: .4, dmix: .8, verb: .22, vol: .8, oct: 48, link: 'on', modMode: 'motion', keyStart: 'on', inSel: 'auto', cc: { 21: 0, 22: 1, 23: 2, 24: 3, 25: 4, 26: 5, 27: 6, 28: 7 } };
+function loadScene(sc, name) {
+  const x = JSON.parse(JSON.stringify(sc)); x.name = name || x.name;
+  Object.assign(S, { bpm: x.bpm, swing: x.swing, root: x.root, scale: x.scale });
+  S.lanes = x.lanes.map(l => ({ ...L0, ...l })); S.held = (x.held || []).map(n => ({ n, v: .8 })); S.sel = 0; S.cursor = 0;
+  if (x.fx) Object.assign(S, x.fx); S.info = x.desc ? { name: x.name, desc: x.desc, tip: x.tip } : null;
+}
+const SAVE_KEYS = ['info', 'bpm', 'swing', 'root', 'scale', 'latch', 'lanes', 'dtime', 'dfb', 'dmix', 'verb', 'vol', 'link', 'modMode', 'keyStart', 'inSel', 'cc'];
+let saveT = 0;
+function save() { clearTimeout(saveT); saveT = setTimeout(() => { try { const o = {}; SAVE_KEYS.forEach(k => o[k] = S[k]); o.held = S.held.map(h => h.n); localStorage.setItem('loom', JSON.stringify(o)); } catch (e) {} }, 300); }
+let saved = null; try { saved = JSON.parse(localStorage.getItem('loom') || 'null'); } catch (e) {}
+if (saved && saved.lanes && saved.lanes.length) { SAVE_KEYS.forEach(k => { if (saved[k] != null) S[k] = saved[k]; }); S.lanes = S.lanes.map(l => ({ ...L0, ...l })); S.held = (saved.held || []).map(n => ({ n, v: .8 })); }
+else loadScene(SCENES['Night drive'], 'Night drive');
+
+// ---------- audio ----------
+let noiseBuf = null, ctx = null, bus = null, master = null, an = null, dIn = null, dA = null, dB = null, dFbA = null, dFbB = null, dOut = null, vSend = null, pulseWave = null;
+const LN = []; // per-lane audio nodes, parallel to S.lanes
+function audio() {
+  if (ctx) return;
+  ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+  const g = v => { const n = ctx.createGain(); n.gain.value = v; return n; };
+  bus = g(1); master = g(S.vol); an = ctx.createAnalyser(); an.fftSize = 2048;
+  const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -12; comp.ratio.value = 4; comp.knee.value = 8; comp.attack.value = .003; comp.release.value = .2;
+  bus.connect(comp); comp.connect(master); master.connect(an); an.connect(ctx.destination);
+  dIn = g(1); dIn.channelCount = 1; dIn.channelCountMode = 'explicit';
+  dA = ctx.createDelay(3); dB = ctx.createDelay(3); dFbA = g(S.dfb); dFbB = g(S.dfb); dOut = g(S.dmix);
+  const lpA = ctx.createBiquadFilter(), lpB = ctx.createBiquadFilter(); lpA.frequency.value = lpB.frequency.value = 3800;
+  const pL = ctx.createStereoPanner(), pR = ctx.createStereoPanner(); pL.pan.value = -.8; pR.pan.value = .8;
+  dIn.connect(dA); dA.connect(lpA); lpA.connect(pL); pL.connect(dOut); lpA.connect(dFbA); dFbA.connect(dB); dB.connect(lpB); lpB.connect(pR); pR.connect(dOut); lpB.connect(dFbB); dFbB.connect(dA);
+  dOut.connect(bus);
+  const conv = ctx.createConvolver(), sr = ctx.sampleRate, len = Math.round(sr * 2.6), ir = ctx.createBuffer(2, len, sr);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let lp = 0; for (let i = 0; i < len; i++) { const t = i / sr; if (t < .015) continue; const k = .5 + .45 * Math.min(1, t / 2); lp = lp * k + (Math.random() * 2 - 1) * (1 - k); d[i] = lp * Math.exp(-t / .5) * 2.4; } }
+  conv.buffer = ir; vSend = g(S.verb); bus.connect(vSend); vSend.connect(conv); conv.connect(comp); dOut.connect(vSend);
+  const n = 64, re = new Float32Array(n), im = new Float32Array(n); for (let k = 1; k < n; k++) re[k] = 2 / (k * Math.PI) * Math.sin(k * Math.PI * .22);
+  pulseWave = ctx.createPeriodicWave(re, im);
+  noiseBuf = ctx.createBuffer(1, sr * 2, sr); { const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  S.lanes.forEach((_, i) => laneNodes(i));
+  applyGlobal();
+}
+function laneNodes(i) {
+  const L = S.lanes[i], g = v => { const n = ctx.createGain(); n.gain.value = v; return n; };
+  const o = { in: g(1), f: ctx.createBiquadFilter(), vca: g(1), trem: g(1), pan: ctx.createStereoPanner(), out: g(L.lvl), send: g(L.send), lfo: null, lAmp: g(0), lCut: g(0), gv: new Map() };
+  o.in.connect(o.f); o.f.connect(o.vca); o.vca.connect(o.trem); o.trem.connect(o.pan); o.pan.connect(o.out); o.out.connect(bus); o.out.connect(o.send); o.send.connect(dIn);
+  o.lAmp.connect(o.trem.gain); o.lCut.connect(o.f.detune);
+  LN[i] = o; newLfo(i, ctx.currentTime); applyLane(i);
+}
+function dropLane(i) { const o = LN[i]; if (!o) return; o.gv.forEach(v => stopVoice(v, ctx.currentTime)); try { o.lfo.stop(); } catch (e) {} o.out.disconnect(); o.send.disconnect(); LN.splice(i, 1); }
+function newLfo(i, t) {
+  const o = LN[i], L = S.lanes[i]; if (o.lfo) { try { o.lfo.stop(t); } catch (e) {} }
+  const lf = ctx.createOscillator(); lf.type = L.pshape === 'ramp' ? 'sawtooth' : L.pshape; lf.frequency.value = (S.bpm / 60) / PRATES[PRK[Math.round(L.prate)]];
+  lf.connect(o.lAmp); lf.connect(o.lCut); lf.start(t); o.lfo = lf;
+}
+function applyLane(i) {
+  if (!ctx) return;
+  const o = LN[i], L = S.lanes[i], t = ctx.currentTime, s = (p, v) => p.setTargetAtTime(v, t, .03);
+  o.f.type = L.ftype; s(o.f.Q, L.res); if (!S.playing || L.env < .01) s(o.f.frequency, L.cut);
+  s(o.f.detune, S.motion * 4800);
+  const d = L.mute ? 0 : L.pdepth, amp = L.ptarget !== 'cutoff', cut = L.ptarget !== 'amp';
+  s(o.trem.gain, amp ? 1 - d / 2 : 1); s(o.lAmp.gain, amp ? d / 2 : 0); s(o.lCut.gain, cut ? d * 2400 : 0);
+  if (o.lfo) { o.lfo.type = L.pshape === 'ramp' ? 'sawtooth' : L.pshape; s(o.lfo.frequency, (S.bpm / 60) / PRATES[PRK[Math.round(L.prate)]]); }
+  s(o.out.gain, L.mute ? 0 : L.lvl); s(o.send.gain, L.send); s(o.pan.pan, L.pan);
+  if (L.mode !== 'gate' || !S.playing) s(o.vca.gain, 1);
+  syncGate(i);
+}
+function applyGlobal() {
+  if (!ctx) return; const t = ctx.currentTime, b = 60 / S.bpm;
+  master.gain.setTargetAtTime(S.vol, t, .03); vSend.gain.setTargetAtTime(S.verb, t, .03); dOut.gain.setTargetAtTime(S.dmix, t, .03);
+  [dFbA, dFbB].forEach(n => n.gain.setTargetAtTime(S.dfb, t, .03)); [dA, dB].forEach(n => n.delayTime.setTargetAtTime(b * DTIMES[S.dtime], t, .05));
+  S.lanes.forEach((_, i) => applyLane(i));
+}
+const mtof = n => 440 * Math.pow(2, (n - 69) / 12);
+function oscs(L, f, t, dest, detB) {
+  const out = [], sup = L.wave === 'supersaw', n = sup ? 5 : Math.round(L.uni), spread = sup ? Math.max(8, L.det) : L.det, norm = 1 / Math.sqrt(n);
+  const gg = ctx.createGain(); gg.gain.value = norm; gg.connect(dest);
+  if (L.wave === 'noise') {
+    gg.gain.value = .7; const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; s._d = 0; s.connect(gg); s.start(t, Math.random() * 1.5); return [s];
+  }
+  for (let k = 0; k < n; k++) {
+    const o = ctx.createOscillator();
+    if (L.wave === 'pulse') o.setPeriodicWave(pulseWave); else o.type = sup ? 'sawtooth' : L.wave;
+    const f1 = f * Math.pow(2, Math.round(L.oct)); o.frequency.value = f1; o._d = n > 1 ? (k / (n - 1) * 2 - 1) * spread : 0; o.detune.value = o._d + (detB || 0);
+    if (L.pdrop > .5) { o.frequency.setValueAtTime(Math.min(20000, f1 * Math.pow(2, L.pdrop / 12)), t); o.frequency.setTargetAtTime(f1, t, Math.max(.002, L.pdec / 3)); }
+    o.connect(gg); o.start(t); out.push(o);
+  }
+  return out;
+}
+function stopVoice(v, t) { v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, Math.max(.005, v.rel / 4)); v.os.forEach(o => { try { o.stop(t + v.rel * 1.5 + .05); } catch (e) {} }); }
+function quant(n) {
+  const sc = SCALES[S.scale]; if (S.scale === 'chromatic') return n;
+  const rel = ((n - S.root) % 12 + 12) % 12; let best = sc[0], bd = 99;
+  for (const d of [...sc, sc[0] + 12]) { const dd = Math.abs(d - rel); if (dd < bd) { bd = dd; best = d; } }
+  return n - rel + best;
+}
+// ---------- sequencer ----------
+let t0 = 0, timer = 0, uiQ = [];
+const stepDur = L => 60 / S.bpm * RATES[L.rate];
+function notesFor(i, step, Lst) {
+  const L = S.lanes[i], H = S.held, off = step.p;
+  if (L.mode === 'free') return [{ n: 60 + S.root + off, v: 1, q: 1 }];
+  if (!H.length) return [];
+  if (L.mode === 'chord') return H.map(h => ({ n: h.n + off, v: h.v, q: off !== 0 }));
+  if (L.mode === 'transpose') { const r = H[H.length - 1]; return [{ n: r.n + off, v: r.v, q: off !== 0 }]; }
+  if (L.mode === 'arp') {
+    const base = (L.order === 'played' ? H.slice() : H.slice().sort((a, b) => a.n - b.n)), seq = [];
+    for (let o = 0; o < Math.round(L.aoct); o++) base.forEach(h => seq.push({ n: h.n + 12 * o, v: h.v }));
+    let ord = seq;
+    if (L.order === 'down') ord = seq.slice().reverse();
+    if (L.order === 'updown' && seq.length > 2) ord = seq.concat(seq.slice(1, -1).reverse());
+    const x = L.order === 'random' ? ord[Math.floor(Math.random() * ord.length)] : ord[(Lst.ai++) % ord.length];
+    return [{ n: x.n + off, v: x.v, q: off % 12 !== 0 }];
+  }
+  return [];
+}
+const LS = []; // per-lane runtime: {next,pos,ai}
+function startPlay() {
+  audio(); ctx.resume(); if (S.playing) return;
+  S.playing = true; t0 = ctx.currentTime + .06;
+  S.lanes.forEach((L, i) => { LS[i] = { next: t0, pos: 0, ai: 0 }; newLfo(i, t0); if (L.mode === 'gate') LN[i].vca.gain.setValueAtTime(0, t0); });
+  clearInterval(timer); timer = setInterval(tick, 25); tick();
+  $('#play').setAttribute('aria-pressed', 'true'); $('#play').textContent = '■ Stop'; padLights(true);
+}
+function stopPlay() {
+  if (!S.playing) return; S.playing = false; clearInterval(timer); uiQ = [];
+  S.lanes.forEach((_, i) => applyLane(i));
+  document.querySelectorAll('.st.ph').forEach(e => e.classList.remove('ph'));
+  $('#play').setAttribute('aria-pressed', 'false'); $('#play').textContent = '▶ Play'; padLights(true);
+}
+function tick() {
+  const ahead = ctx.currentTime + .12;
+  S.lanes.forEach((L, i) => {
+    const R = LS[i] || (LS[i] = { next: t0 + Math.ceil(Math.max(0, ctx.currentTime + .05 - t0) / stepDur(L)) * stepDur(L), pos: 0, ai: 0 });
+    while (R.next < ahead) {
+      const sd = stepDur(L), idx = R.pos % L.len, sw = (RATES[L.rate] <= .5 && idx % 2) ? S.swing * sd * .66 : 0;
+      if (idx === 0 && R.pos > 0) { R.loops = (R.loops || 0) + 1; if (L.evolve !== 'off') evolve(i, R.loops); }
+      playStep(i, idx, R.next + sw, sd, R); uiQ.push([R.next + sw, i, idx]);
+      R.pos++; R.next += sd;
+    }
+  });
+}
+function evolve(i, n) {
+  const L = S.lanes[i], s = L.steps, len = L.len, e = L.evolve; let ch = false;
+  if ((e === 'rot2' && n % 2 === 0) || (e === 'rot4' && n % 4 === 0)) { const a = s.slice(0, len); a.unshift(a.pop()); s.splice(0, len, ...a); ch = true; }
+  if (e === 'mut1' || e === 'mut2') {
+    for (let m = 0; m < (e === 'mut2' ? 2 : 1); m++) {
+      const j = Math.floor(Math.random() * len), x = s[j];
+      if (Math.random() < .5 || L.mode === 'chord' || L.mode === 'gate') x.g = x.g ? (Math.random() < .5 ? 0 : 3 - x.g) : 1;
+      else { const sc = SCALES[S.scale], cand = L.mode === 'arp' ? [0, 12, -12] : sc.flatMap(d => [d - 12, d, d + 12]); x.p = Math.max(-24, Math.min(24, cand[Math.floor(Math.random() * cand.length)])); if (!x.g) x.g = 1; }
+    }
+    ch = true;
+  }
+  if (e === 'breathe') { if (L._c0 == null) L._c0 = L.chance; L.chance = Math.max(.15, L._c0 * (.6 + .4 * Math.cos(2 * Math.PI * n / 8))); }
+  if (ch) setTimeout(() => { renderSteps(i); if (i === S.sel) padLights(true); save(); }, 120);
+}
+function playStep(i, idx, t, sd, R) {
+  const L = S.lanes[i], st = L.steps[idx];
+  if (!st.g || L.mute || Math.random() > L.chance) return;
+  const r = Math.max(1, Math.min(4, st.r || 1));
+  for (let k = 0; k < r; k++) fire(i, st, t + k * sd / r, sd / r, R, k);
+}
+function fire(i, st, t, sd, R, k) {
+  const L = S.lanes[i], o = LN[i];
+  const acc = st.g === 2 && !k, dur = sd * L.gate;
+  const fpk = Math.min(18000, L.cut * Math.pow(2, L.env * 6 * (acc ? 1.35 : 1)));
+  if (L.env > .01) { o.f.frequency.cancelScheduledValues(t); o.f.frequency.setValueAtTime(fpk, t); o.f.frequency.setTargetAtTime(L.cut, t, L.dec / 3); }
+  if (L.mode === 'gate') {
+    const pk = acc ? 1 : .7; o.vca.gain.cancelScheduledValues(t); o.vca.gain.setTargetAtTime(pk, t, Math.max(.001, L.att / 3)); o.vca.gain.setTargetAtTime(0, t + dur, Math.max(.004, L.rel / 4));
+    return;
+  }
+  notesFor(i, st, R).forEach(({ n, v, q }) => {
+    const note = q ? quant(n) : n; if (note < 12 || note > 120) return;
+    const g = ctx.createGain(), pk = .32 * (acc ? 1 : .7) * (.45 + .55 * v), a = Math.max(.001, L.att);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(pk, t + a); g.gain.setValueAtTime(pk, t + Math.max(a, dur)); g.gain.setTargetAtTime(0, t + Math.max(a, dur), Math.max(.004, L.rel / 4));
+    g.connect(o.in);
+    oscs(L, mtof(note), t, g, S.bend * 200).forEach(os => os.stop(t + Math.max(a, dur) + L.rel * 1.6 + .05));
+  });
+}
+function syncGate(i) {
+  if (!ctx) return; const L = S.lanes[i], o = LN[i], t = ctx.currentTime, want = new Map();
+  if (L.mode === 'gate' && !L.mute) S.held.forEach(h => want.set(h.n + '|' + L.wave + L.oct + L.uni + L.det, h));
+  o.gv.forEach((v, k) => { if (!want.has(k)) { stopVoice(v, t); o.gv.delete(k); } });
+  want.forEach((h, k) => {
+    if (o.gv.has(k)) return;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.setTargetAtTime(.26 * (.5 + .5 * h.v), t, .01); g.connect(o.in);
+    o.gv.set(k, { g, os: oscs(L, mtof(h.n), t, g, S.bend * 200), rel: .25 });
+  });
+}
+function bendAll() { if (!ctx) return; LN.forEach(o => o.gv.forEach(v => v.os.forEach(os => os.detune.setTargetAtTime(os._d + S.bend * 200, ctx.currentTime, .01)))); }
+
+// ---------- keys ----------
+function heldChanged() { S.lanes.forEach((_, i) => { if (ctx) syncGate(i); }); $('#heldL').textContent = S.held.length ? S.held.map(h => nname(h.n)).join(' ') : '—'; kb.querySelectorAll('.key').forEach(k => k.classList.toggle('on', S.held.some(h => h.n === +k.dataset.n) || S.phys.has(+k.dataset.n))); save(); }
+function keyDown(n, v) {
+  audio(); ctx.resume();
+  if (S.rec) { recNote(n); }
+  const lat = S.latch || S.pedal;
+  if (lat && S.phys.size === 0) S.held = [];
+  S.phys.add(n); if (!S.held.some(h => h.n === n)) S.held.push({ n, v }); else S.held.find(h => h.n === n).v = v;
+  heldChanged();
+  if (!S.playing && S.keyStart === 'on' && !S.rec) startPlay();
+}
+function keyUp(n) { S.phys.delete(n); if (!(S.latch || S.pedal)) S.held = S.held.filter(h => h.n !== n); heldChanged(); }
+function recNote(n) {
+  const L = S.lanes[S.sel]; let i;
+  if (S.playing && LS[S.sel]) { const sd = stepDur(L), R = LS[S.sel], pf = R.pos - (R.next - ctx.currentTime) / sd; i = ((Math.round(pf) % L.len) + L.len) % L.len; }
+  else { i = S.cursor % L.len; S.cursor = (i + 1) % L.len; }
+  const ref = L.mode === 'free' ? 60 + S.root : 60;
+  L.steps[i] = { r: L.steps[i].r || 1, g: L.steps[i].g === 2 ? 2 : 1, p: Math.max(-24, Math.min(24, n - ref)) };
+  renderSteps(S.sel); padLights(true); save(); log(`Recorded ${nname(n)} into step ${i + 1}`);
+}
+const kb = $('#kb'), ptr = new Map();
+function buildKb() {
+  const isB = n => [1, 3, 6, 8, 10].includes(n % 12), whites = [];
+  for (let n = S.oct; n <= S.oct + 24; n++) if (!isB(n)) whites.push(n);
+  const ww = 100 / whites.length;
+  let h = whites.map(n => `<div class="key" data-n="${n}">${n % 12 === 0 ? `<small>${nname(n)}</small>` : ''}</div>`).join('');
+  for (let n = S.oct; n <= S.oct + 24; n++) if (isB(n)) { const wi = whites.indexOf(n - 1); h += `<div class="key b" data-n="${n}" style="left:calc(${(wi + 1) * ww}% - ${ww * .3}%);width:${ww * .6}%"></div>`; }
+  kb.innerHTML = h; $('#octL').textContent = nname(S.oct) + '–' + nname(S.oct + 24); heldChanged();
+}
+kb.addEventListener('pointerdown', e => { const k = e.target.closest('.key'); if (!k) return; e.preventDefault(); const r = k.getBoundingClientRect(); ptr.set(e.pointerId, +k.dataset.n); keyDown(+k.dataset.n, .3 + .7 * Math.min(1, (e.clientY - r.top) / r.height)); });
+const kup = e => { if (ptr.has(e.pointerId)) { keyUp(ptr.get(e.pointerId)); ptr.delete(e.pointerId); } };
+['pointerup', 'pointercancel', 'pointerleave'].forEach(t => kb.addEventListener(t, kup));
+const QW = 'awsedftgyhujkolp;\'';
+document.addEventListener('keydown', e => {
+  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  const k = e.key.toLowerCase();
+  if (e.target.tagName === 'BUTTON' && (k === ' ' || k === 'enter')) return;
+  if (e.target.closest('.st') && k.startsWith('arrow')) return;
+  if (k === ' ') { e.preventDefault(); S.playing ? stopPlay() : startPlay(); return; }
+  if (k === 'z' || k === 'x') { S.oct = Math.max(12, Math.min(96, S.oct + (k === 'z' ? -12 : 12))); buildKb(); return; }
+  const i = QW.indexOf(k); if (i >= 0) keyDown(S.oct + i, .75);
+});
+document.addEventListener('keyup', e => { const i = QW.indexOf(e.key.toLowerCase()); if (i >= 0 && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) keyUp(S.oct + i); });
+$('#octDn').onclick = () => { S.oct = Math.max(12, S.oct - 12); buildKb(); };
+$('#octUp').onclick = () => { S.oct = Math.min(96, S.oct + 12); buildKb(); };
+$('#latch').onclick = () => { S.latch = !S.latch; $('#latch').setAttribute('aria-pressed', S.latch); if (!S.latch) { S.held = S.held.filter(h => S.phys.has(h.n)); heldChanged(); } save(); };
+
+// ---------- threads UI ----------
+const TAP = [];
+const opt = (o, v) => Object.entries(o).map(([k, l]) => `<option value="${k}"${k === v ? ' selected' : ''}>${l}</option>`).join('');
+const rng = (i, k) => { const d = P[k], L = S.lanes[i], st = d.st ? 1 / ((d.m.to(1) - d.m.to(0)) / d.st) : .002; return `<label class="pr"><span>${d.l}</span><input type="range" min="0" max="1" step="${st}" value="${d.m.from(L[k])}" data-l="${i}" data-k="${k}"><output data-o="${i}-${k}">${d.f(L[k])}</output></label>`; };
+const sel = (i, k, o, lab) => `<label class="pr"><span>${lab}</span><select data-l="${i}" data-k="${k}">${opt(o, S.lanes[i][k])}</select></label>`;
+function renderLanes() {
+  $('#lanes').innerHTML = S.lanes.map((L, i) => `
+  <div class="lane${i === S.sel ? ' sel' : ''}" style="--c:${COLORS[i][0]}" data-lane="${i}">
+    <div class="lh">
+      <button class="lname" data-act="sel" data-l="${i}" aria-label="Select thread ${'ABCD'[i]} for the Launchkey"><i></i>Thread ${'ABCD'[i]}</button>
+      <select data-l="${i}" data-k="mode" aria-label="What the keys do">${opt(MODES, L.mode)}</select>
+      <select data-l="${i}" data-k="rate" aria-label="Step rate">${opt(Object.fromEntries(Object.keys(RATES).map(r => [r, r + ' steps'])), L.rate)}</select>
+      <select data-l="${i}" data-k="len" aria-label="Pattern length">${Array.from({ length: 16 }, (_, j) => `<option value="${j + 1}"${j + 1 === L.len ? ' selected' : ''}>${j + 1} steps</option>`).join('')}</select>
+      <span class="sp"></span>
+      <button class="mini" data-act="mute" data-l="${i}" aria-pressed="${L.mute}">Mute</button>
+      ${S.lanes.length > 1 ? `<button class="mini" data-act="del" data-l="${i}" aria-label="Remove thread ${'ABCD'[i]}">✕</button>` : ''}
+    </div>
+    <div class="steps" data-steps="${i}"></div>
+    <div class="chain">
+      <div class="blk"><h3>Pattern</h3><label class="pr"><span>Tap sets</span><select data-tap="${i}">${opt({ gate: 'On / accent', rep: 'Repeats (ratchet)' }, TAP[i] || 'gate')}</select></label>${L.mode === 'arp' ? sel(i, 'order', ORDERS, 'Order') + rng(i, 'aoct') : ''}${rng(i, 'chance')}${rng(i, 'gate')}${sel(i, 'evolve', EVOLVE, 'Evolve')}
+        <div class="tools"><button class="mini" data-act="rotL" data-l="${i}" aria-label="Rotate left">⟵</button><button class="mini" data-act="rotR" data-l="${i}" aria-label="Rotate right">⟶</button><button class="mini" data-act="rand" data-l="${i}">Shuffle</button><button class="mini" data-act="clear" data-l="${i}">Clear</button></div></div>
+      <div class="blk"><h3>Oscillators</h3>${sel(i, 'wave', WAVES, 'Wave')}${rng(i, 'oct')}${rng(i, 'uni')}${rng(i, 'det')}${rng(i, 'pdrop')}${rng(i, 'pdec')}</div>
+      <div class="blk"><h3>Filter</h3>${sel(i, 'ftype', { lowpass: 'Low-pass', bandpass: 'Band-pass', highpass: 'High-pass' }, 'Type')}${rng(i, 'cut')}${rng(i, 'res')}${rng(i, 'env')}${rng(i, 'dec')}</div>
+      <div class="blk"><h3>Pulse and out</h3>${sel(i, 'pshape', { square: 'Square', sine: 'Sine', triangle: 'Triangle', ramp: 'Ramp' }, 'Shape')}${sel(i, 'ptarget', { amp: 'Volume', cutoff: 'Filter', both: 'Both' }, 'Pulses')}${rng(i, 'pdepth')}${rng(i, 'prate')}${rng(i, 'att')}${rng(i, 'rel')}${rng(i, 'lvl')}${rng(i, 'pan')}${rng(i, 'send')}</div>
+    </div>
+  </div>`).join('');
+  S.lanes.forEach((_, i) => renderSteps(i));
+  $('#addLane').hidden = S.lanes.length >= 4;
+  buildKnobMap();
+}
+function renderSteps(i) {
+  const L = S.lanes[i], el = document.querySelector(`[data-steps="${i}"]`); if (!el) return;
+  el.innerHTML = L.steps.map((s, j) => { const h = Math.max(8, Math.min(100, 50 + s.p * 2)); return `<button class="st g${s.g}${j >= L.len ? ' off' : ''}${S.rec && i === S.sel && !S.playing && j === S.cursor % L.len ? ' cur' : ''}" data-l="${i}" data-s="${j}" aria-label="Step ${j + 1}, ${['off', 'on', 'accent'][s.g]}, ${s.p > 0 ? '+' : ''}${s.p} semitones${(s.r || 1) > 1 ? ', repeats ' + s.r : ''}"><b style="height:${s.g ? h : 0}%"></b><span>${s.p ? (s.p > 0 ? '+' : '') + s.p : '·'}</span>${(s.r || 1) > 1 ? `<em>×${s.r}</em>` : ''}</button>`; }).join('');
+}
+function setP(i, k, v, from) {
+  const L = S.lanes[i]; L[k] = v; save();
+  if (P[k]) { const o = document.querySelector(`[data-o="${i}-${k}"]`); if (o) o.textContent = P[k].f(v); if (from !== 'ui') { const r = document.querySelector(`input[data-l="${i}"][data-k="${k}"]`); if (r) r.value = P[k].m.from(v); } }
+  if (ctx) { if (['wave', 'oct', 'uni', 'det', 'mode', 'mute'].includes(k)) { LN[i].gv.forEach(vv => stopVoice(vv, ctx.currentTime)); LN[i].gv.clear(); } applyLane(i); if (k === 'mode' && S.playing) LN[i].vca.gain.setTargetAtTime(L.mode === 'gate' ? 0 : 1, ctx.currentTime, .01); }
+  if (k === 'len') renderSteps(i);
+  if (k === 'mode') renderLanes();
+  if (i === S.sel) buildKnobMap(true);
+}
+$('#lanes').addEventListener('input', e => { const t = e.target; if (t.type !== 'range') return; const k = t.dataset.k, d = P[k]; let v = d.m.to(+t.value); if (d.st) v = Math.round(v); setP(+t.dataset.l, k, v, 'ui'); });
+$('#lanes').addEventListener('change', e => { const t = e.target; if (t.tagName !== 'SELECT') return; if (t.dataset.tap != null) { TAP[+t.dataset.tap] = t.value; return; } const k = t.dataset.k; if (k === 'evolve') { const L = S.lanes[+t.dataset.l]; if (L._c0 != null) { L.chance = L._c0; delete L._c0; } } setP(+t.dataset.l, k, k === 'len' ? +t.value : t.value); });
+$('#lanes').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) { const ln = e.target.closest('.lane'); if (ln && !e.target.closest('.st,select,input')) selectLane(+ln.dataset.lane); return; }
+  const i = +b.dataset.l, L = S.lanes[i], a = b.dataset.act;
+  if (a === 'sel') selectLane(i);
+  if (a === 'mute') { setP(i, 'mute', !L.mute); b.setAttribute('aria-pressed', L.mute); }
+  if (a === 'del') { if (ctx) dropLane(i); S.lanes.splice(i, 1); LS.splice(i, 1); S.sel = Math.min(S.sel, S.lanes.length - 1); renderLanes(); save(); padLights(true); }
+  if (a === 'rotL' || a === 'rotR') { const s = L.steps.slice(0, L.len); a === 'rotL' ? s.push(s.shift()) : s.unshift(s.pop()); L.steps.splice(0, L.len, ...s); renderSteps(i); save(); padLights(true); }
+  if (a === 'clear') { L.steps = st16([]); renderSteps(i); save(); padLights(true); }
+  if (a === 'rand') { const sc = SCALES[S.scale]; L.steps = L.steps.map((s, j) => j >= L.len ? s : ({ r: s.r || 1, g: Math.random() < .62 ? (Math.random() < .25 ? 2 : 1) : 0, p: L.mode === 'chord' || L.mode === 'gate' ? 0 : (L.mode === 'arp' ? [0, 0, 0, 12, -12][Math.floor(Math.random() * 5)] : sc[Math.floor(Math.random() * sc.length)] + (Math.random() < .3 ? 12 : 0)) })); renderSteps(i); save(); padLights(true); }
+});
+$('#addLane').onclick = () => {
+  if (S.lanes.length >= 4) return;
+  S.lanes.push({ ...L0, mode: 'arp', rate: '1/8', wave: 'triangle', send: .35, steps: st16([1, 0, 1, 0, 1, 0, 1, 1, 1, 0, 1, 0, 1, 0, 2, 0]) });
+  if (ctx) laneNodes(S.lanes.length - 1);
+  S.sel = S.lanes.length - 1; renderLanes(); save(); padLights(true);
+};
+// step editing: click cycles, vertical drag sets pitch
+let sd = null;
+$('#lanes').addEventListener('pointerdown', e => { const b = e.target.closest('.st'); if (!b) return; e.preventDefault(); b.setPointerCapture(e.pointerId); const i = +b.dataset.l, j = +b.dataset.s; sd = { i, j, y: e.clientY, p0: S.lanes[i].steps[j].p, moved: false }; });
+$('#lanes').addEventListener('pointermove', e => {
+  if (!sd) return; const dy = sd.y - e.clientY; if (Math.abs(dy) > 5) sd.moved = true; if (!sd.moved) return;
+  const L = S.lanes[sd.i], s = L.steps[sd.j]; s.p = Math.max(-24, Math.min(24, sd.p0 + Math.round(dy / 6))); if (!s.g) s.g = 1;
+  stepCell(sd.i, sd.j);
+});
+$('#lanes').addEventListener('pointerup', e => { if (!sd) return; const { i, j, moved } = sd; sd = null; if (!moved) toggleStep(i, j); else { save(); padLights(true); } });
+$('#lanes').addEventListener('keydown', e => {
+  const b = e.target.closest('.st'); if (!b) return; const i = +b.dataset.l, j = +b.dataset.s, s = S.lanes[i].steps[j];
+  if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); s.p = Math.max(-24, Math.min(24, s.p + (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? 12 : 1))); if (!s.g) s.g = 1; stepCell(i, j); save(); padLights(true); }
+});
+$('#lanes').addEventListener('wheel', e => { const b = e.target.closest('.st'); if (!b) return; e.preventDefault(); const i = +b.dataset.l, j = +b.dataset.s, s = S.lanes[i].steps[j]; s.p = Math.max(-24, Math.min(24, s.p - Math.sign(e.deltaY))); if (!s.g) s.g = 1; stepCell(i, j); save(); }, { passive: false });
+function stepCell(i, j) { const el = document.querySelector(`[data-steps="${i}"]`); renderSteps(i); const nb = el && el.querySelector(`[data-s="${j}"]`); if (nb && document.activeElement && document.activeElement.classList.contains('st')) nb.focus(); }
+function toggleStep(i, j) { const s = S.lanes[i].steps[j]; if (TAP[i] === 'rep') { s.r = (s.r || 1) % 4 + 1; if (!s.g) s.g = 1; } else s.g = (s.g + 1) % 3; stepCell(i, j); save(); if (i === S.sel) padLights(true); }
+function selectLane(i) { if (i < 0 || i >= S.lanes.length) return; S.sel = i; S.cursor = 0; document.querySelectorAll('.lane').forEach(el => el.classList.toggle('sel', +el.dataset.lane === i)); buildKnobMap(); padLights(true); log(`Thread ${'ABCD'[i]} selected`); }
+
+// ---------- transport + global ----------
+$('#play').onclick = () => S.playing ? stopPlay() : startPlay();
+$('#rec').onclick = () => setRec(!S.rec);
+function setRec(on) { S.rec = on; S.cursor = 0; $('#rec').setAttribute('aria-pressed', on); renderSteps(S.sel); log(on ? 'Record on: keys write into the selected thread' : 'Record off'); }
+$('#root').innerHTML = NN.map((n, i) => `<option value="${i}">${n}</option>`).join('');
+$('#scale').innerHTML = Object.keys(SCALES).map(k => `<option value="${k}">${k[0].toUpperCase() + k.slice(1)}</option>`).join('');
+function showInfo() { const el = $('#sinfo'), x = S.info; el.hidden = !x; if (x) el.innerHTML = `<b>${esc(x.name)}.</b> ${esc(x.desc)}<span>Try this: ${esc(x.tip)}</span>`; }
+function syncTransport() { showInfo(); $('#bpm').value = S.bpm; $('#swing').value = S.swing; $('#swingO').textContent = Math.round(S.swing * 100) + '%'; $('#root').value = S.root; $('#scale').value = S.scale; $('#latch').setAttribute('aria-pressed', S.latch); }
+$('#bpm').onchange = e => { S.bpm = Math.max(40, Math.min(220, +e.target.value || 112)); e.target.value = S.bpm; applyGlobal(); save(); };
+$('#swing').oninput = e => { S.swing = +e.target.value; $('#swingO').textContent = Math.round(S.swing * 100) + '%'; save(); };
+$('#root').onchange = e => { S.root = +e.target.value; S.lanes.forEach((_, i) => ctx && syncGate(i)); save(); };
+$('#scale').onchange = e => { S.scale = e.target.value; S.lanes.forEach((_, i) => ctx && syncGate(i)); save(); };
+const GROUPS = [['Synth ideas', 14], ['Grooves and moods', 10], ['Traditions (sketches inspired by)', 99]];
+{ const ks = Object.keys(SCENES); let at = 0; $('#scene').innerHTML = '<option value="">Your pattern</option>' + GROUPS.map(([g, n]) => { const part = ks.slice(at, at + n); at += n; return part.length ? `<optgroup label="${esc(g)}">${part.map(k => `<option>${esc(k)}</option>`).join('')}</optgroup>` : ''; }).join(''); }
+let mine = null;
+$('#scene').onchange = e => {
+  const v = e.target.value;
+  if (!mine) mine = JSON.parse(JSON.stringify({ bpm: S.bpm, swing: S.swing, root: S.root, scale: S.scale, lanes: S.lanes, held: S.held.map(h => h.n) }));
+  const was = S.playing; if (was) stopPlay();
+  if (ctx) for (let i = LN.length - 1; i >= 0; i--) dropLane(i);
+  loadScene(v ? SCENES[v] : mine, v); if (!v) mine = null;
+  if (ctx) S.lanes.forEach((_, i) => laneNodes(i));
+  syncTransport(); renderLanes(); heldChanged(); syncFx(); applyGlobal(); save(); if (was) startPlay();
+};
+const FXS = [
+  { k: 'dtime', l: 'Echo time', sel: Object.fromEntries(Object.keys(DTIMES).map(k => [k, k])) }, { k: 'dfb', l: 'Echo repeats', m: lin(0, .85), f: pc }, { k: 'dmix', l: 'Echo level', m: lin(0, 1.2), f: pc },
+  { k: 'verb', l: 'Room', m: lin(0, 1), f: pc }, { k: 'vol', l: 'Volume', m: lin(0, 1), f: pc }];
+$('#fx').innerHTML = FXS.map(d => d.sel ? `<label class="sl"><span>${d.l}</span><select data-g="${d.k}">${opt(d.sel, S[d.k])}</select><output></output></label>` : `<label class="sl"><span>${d.l}</span><input type="range" min="0" max="1" step=".005" data-g="${d.k}" value="${d.m.from(S[d.k])}"><output data-go="${d.k}">${d.f(S[d.k])}</output></label>`).join('');
+function syncFx() { FXS.forEach(d => { const el = document.querySelector(`[data-g="${d.k}"]`); if (!el) return; el.value = d.sel ? S[d.k] : d.m.from(S[d.k]); if (!d.sel) $(`[data-go="${d.k}"]`).textContent = d.f(S[d.k]); }); }
+$('#fx').addEventListener('input', e => { const k = e.target.dataset.g, d = FXS.find(x => x.k === k); if (!d) return; S[k] = d.sel ? e.target.value : d.m.to(+e.target.value); if (!d.sel) $(`[data-go="${k}"]`).textContent = d.f(S[k]); applyGlobal(); save(); });
+$('#fx').addEventListener('change', e => { const k = e.target.dataset.g; if (k === 'dtime') { S.dtime = e.target.value; applyGlobal(); save(); } });
+
+// ---------- knob map ----------
+function ccOf(i) { const e = Object.entries(S.cc).find(([, v]) => v === i); return e ? e[0] : null; }
+let learn = null;
+function buildKnobMap(valsOnly) {
+  const L = S.lanes[S.sel]; if (!L) return;
+  if (valsOnly && !learn) { KN.forEach((k, i) => { const el = document.querySelector(`[data-kv="${i}"]`); if (el) el.textContent = P[k].f(L[k]); }); return; }
+  $('#knobmap').innerHTML = KN.map((k, i) => `<div class="km"><span>K${i + 1}</span><b>${P[k].l === 'Depth' ? 'Pulse depth' : P[k].l === 'Rate' ? 'Pulse rate' : P[k].l}</b><span data-kv="${i}">${P[k].f(L[k])}</span><br><button data-learn="${i}" class="${learn === i ? 'wait' : ''}">${learn === i ? 'Turn one…' : ccOf(i) ? 'CC ' + ccOf(i) : 'Learn'}</button></div>`).join('');
+}
+$('#knobmap').addEventListener('click', e => { const b = e.target.closest('[data-learn]'); if (!b) return; const i = +b.dataset.learn; learn = learn === i ? null : i; buildKnobMap(); });
+function knob(slot, v) { const k = KN[slot], L = S.lanes[S.sel]; if (!k || !L) return; let x = P[k].m.to(v / 127); if (P[k].st) x = Math.round(x); setP(S.sel, k, x); log(`K${slot + 1} → Thread ${'ABCD'[S.sel]} ${P[k].l} ${P[k].f(x)}`); }
+
+// ---------- MIDI ----------
+let midi = null, dawOut = null, linked = false;
+const monL = [];
+function log(t) { $('#log').textContent = 'Last MIDI message: ' + t; }
+function mon(role, d) {
+  const [st, a, b] = d, c = st & 0xf0, ch = (st & 15) + 1;
+  const nm = { 0x80: 'Note off', 0x90: 'Note on', 0xa0: 'Poly pressure', 0xb0: 'CC', 0xc0: 'Program', 0xd0: 'Channel pressure', 0xe0: 'Pitch bend' }[c] || 'System';
+  monL.unshift(`${role === 'daw' ? 'DAW ' : 'MIDI'} ch${String(ch).padEnd(2)} ${nm} ${a ?? ''}${b != null ? ' ' + b : ''}`); monL.length = Math.min(monL.length, 10); $('#mon').textContent = monL.join('\n');
+}
+function mstat(t, cls) { $('#mstat').textContent = t; $('#mdot').className = 'dot ' + (cls || ''); }
+const isLK = p => /launchkey/i.test(p.name), isDaw = p => /daw|midiin2|midiout2/i.test(p.name);
+async function initMIDI() {
+  if (!navigator.requestMIDIAccess) { mstat('No Web MIDI here — use Chrome or Edge', 'warn'); $('#inSel').innerHTML = '<option>No Web MIDI</option>'; return; }
+  try { midi = await navigator.requestMIDIAccess({ sysex: false }); } catch (e) { mstat('MIDI is blocked — allow it from the icon beside the address', 'warn'); $('#inSel').innerHTML = '<option>No MIDI access</option>'; return; }
+  midi.onstatechange = bind; bind();
+}
+function bind() {
+  const ins = [...midi.inputs.values()], sl = $('#inSel');
+  sl.innerHTML = '<option value="auto">Automatic</option><option value="all">All inputs</option>' + ins.map(i => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join('');
+  sl.value = [...sl.options].some(o => o.value === S.inSel) ? S.inSel : 'auto';
+  const lk = ins.filter(isLK), use = [];
+  for (const i of ins) { const on = S.inSel === 'all' || S.inSel === i.id || (S.inSel === 'auto' && (lk.length ? isLK(i) : true)); const role = isLK(i) && isDaw(i) ? 'daw' : 'main'; i.onmidimessage = on ? (e => onMidi(e, role)) : null; if (on && role === 'main') use.push(i.name); }
+  mstat(!ins.length ? 'No MIDI device — plug in the Launchkey' : use.join(', ') || 'Launchkey', ins.length ? 'on' : 'warn');
+  dawOut = (midi.outputs ? [...midi.outputs.values()] : []).find(o => isLK(o) && isDaw(o)) || null; setLink();
+}
+function setLink() {
+  const want = S.link === 'on' && dawOut;
+  try { if (want && !linked) { dawOut.send([0x9f, 12, 127]); linked = true; setTimeout(() => padLights(true), 150); } if (!want && linked) { dawOut && dawOut.send([0x9f, 12, 0]); linked = false; } } catch (e) { linked = false; }
+}
+addEventListener('pagehide', () => { try { if (linked && dawOut) dawOut.send([0x9f, 12, 0]); } catch (e) {} });
+const padNote = j => j < 8 ? 96 + j : 112 + (j - 8);
+let lit = new Array(16).fill(-1), phNow = -1;
+function padLights(all) {
+  if (!linked || !dawOut) return; const L = S.lanes[S.sel]; if (!L) return; const c = COLORS[S.sel][1];
+  try { for (let j = 0; j < 16; j++) { const s = L.steps[j], col = j >= L.len ? 0 : (S.playing && j === phNow) ? 3 : s.g === 2 ? c : s.g === 1 ? c + 2 : (S.rec && j === S.cursor % L.len && !S.playing ? 72 : 0); if (all || col !== lit[j]) { dawOut.send([0x90, padNote(j), col]); lit[j] = col; } } } catch (e) {}
+}
+$('#inSel').onchange = e => { S.inSel = e.target.value; save(); if (midi) bind(); };
+['link', 'modMode', 'keyStart'].forEach(id => { const el = $('#' + id); el.value = S[id]; el.onchange = () => { S[id] = el.value; save(); if (id === 'link') setLink(); }; });
+function onMidi(e, role) {
+  const d = e.data, [st, a, b = 0] = d, cmd = st & 0xf0, ch = st & 15;
+  if (st === 0xfa) { startPlay(); return; } if (st === 0xfc) { stopPlay(); return; } if (st >= 0xf0) return;
+  mon(role, d);
+  const padIdx = (role === 'daw' && ch === 0 && ((a >= 96 && a <= 103) || (a >= 112 && a <= 119))) ? (a >= 112 ? 8 + a - 112 : a - 96) : (ch === 9 && a >= 36 && a <= 51 ? a - 36 : -1);
+  if (cmd === 0x90 && b > 0 && padIdx >= 0) { if (padIdx < S.lanes[S.sel].len) toggleStep(S.sel, padIdx); log(`Pad → step ${padIdx + 1}`); return; }
+  if ((cmd === 0x80 || cmd === 0x90) && padIdx >= 0) return;
+  if (cmd === 0xb0) {
+    if (learn != null) { for (const [c, k] of Object.entries(S.cc)) if (k === learn) delete S.cc[c]; S.cc[a] = learn; learn = null; save(); buildKnobMap(); log(`CC ${a} assigned`); return; }
+    if ((a === 104 || a === 106) && b > 0) { selectLane(S.sel - 1); return; }
+    if ((a === 105 || a === 107) && b > 0) { selectLane(S.sel + 1); return; }
+    if (a === 115 && b > 0) { S.playing ? stopPlay() : startPlay(); return; }
+    if (a === 117 && b > 0) { setRec(!S.rec); return; }
+    if (a === 1) { const v = b / 127; if (S.modMode === 'motion') { S.motion = v; S.lanes.forEach((_, i) => ctx && LN[i].f.detune.setTargetAtTime(v * 4800, ctx.currentTime, .02)); } else setP(S.sel, 'pdepth', v); log(`Mod strip ${b}`); return; }
+    if (a === 64) { S.pedal = b >= 64; if (!S.pedal && !S.latch) { S.held = S.held.filter(h => S.phys.has(h.n)); heldChanged(); } return; }
+    if (S.cc[a] != null) { knob(S.cc[a], b); return; }
+    if (role === 'daw' && a >= 21 && a <= 28) { knob(a - 21, b); return; }
+    log(`CC ${a} = ${b} (not assigned — click Learn, then move this control)`); return;
+  }
+  if (role === 'daw') return;
+  if (cmd === 0x90 && b > 0) { keyDown(a, b / 127); log(`Note ${nname(a)}, velocity ${b}`); return; }
+  if (cmd === 0x80 || cmd === 0x90) { keyUp(a); return; }
+  if (cmd === 0xe0) { S.bend = (((b << 7) | a) - 8192) / 8192; bendAll(); return; }
+}
+
+// ---------- playhead + scope ----------
+const cv = $('#scope'), cx = cv.getContext('2d'); let VW = 0, VH = 0; const td = new Float32Array(2048);
+const roS = new ResizeObserver(() => { const r = cv.getBoundingClientRect(), dp = Math.min(2, devicePixelRatio || 1); cv.width = r.width * dp; cv.height = r.height * dp; cx.setTransform(dp, 0, 0, dp, 0, 0); VW = r.width; VH = r.height; }); roS.observe(cv);
+function frame() {
+  requestAnimationFrame(frame);
+  if (ctx && S.playing) {
+    const now = ctx.currentTime; let k = 0;
+    while (k < uiQ.length && uiQ[k][0] <= now) {
+      const [, i, j] = uiQ[k++], el = document.querySelector(`[data-steps="${i}"]`);
+      if (el) { const p = el.querySelector('.ph'); if (p) p.classList.remove('ph'); const c = el.querySelector(`[data-s="${j}"]`); if (c) c.classList.add('ph'); }
+      if (i === S.sel) { phNow = j; padLights(false); }
+    }
+    if (k) uiQ.splice(0, k);
+  }
+  if (!VW) return; cx.clearRect(0, 0, VW, VH);
+  if (an) { an.getFloatTimeDomainData(td); cx.strokeStyle = '#4cc3b3'; cx.lineWidth = 1.5; cx.beginPath(); for (let i = 0; i < 512; i++) { const x = i / 511 * VW, y = VH / 2 - td[i] * VH * .9; i ? cx.lineTo(x, y) : cx.moveTo(x, y); } cx.stroke(); }
+  else { cx.fillStyle = '#b3adcf'; cx.font = '13px "Instrument Sans",sans-serif'; cx.fillText('Output appears here once you press Play', 12, VH / 2 + 4); }
+}
+
+syncTransport(); renderLanes(); buildKb(); requestAnimationFrame(frame); initMIDI();
+}
+</script>
+</body>
+</html>

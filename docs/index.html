@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MIDI Instruments: five to play in your browser</title>
+<meta name="description" content="Five instruments that run in your browser. Plug in a MIDI keyboard, or use the mouse and computer keys.">
+<meta property="og:title" content="MIDI Instruments"><meta property="og:description" content="Five instruments that run in your browser."><meta property="og:image" content="https://nrico.github.io/midi-instruments/pics/peak-hour.webp">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23262421'/%3E%3Cpath d='M2 2h3.5v12H2zM6.3 2h3.4v12H6.3zM10.5 2H14v12h-3.5z' fill='%23f4efe4'/%3E%3C/svg%3E">
+<style>
+:root{--case:#cfd6cf;--ink:#22261f;--soft:#4b5348;--rubber:#22261f;--ivory:#fbfaf3;--lit:#e4572e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--case);color:var(--ink);font:18px/1.5 "Avenir Next",Avenir,"Segoe UI",system-ui,sans-serif}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--lit);outline-offset:3px}
+main,footer{max-width:1180px;margin:0 auto;padding:0 clamp(16px,4vw,40px)}
+.top{padding-top:clamp(28px,6vw,72px)}
+h1{font-size:clamp(40px,8vw,92px);line-height:.98;letter-spacing:-.035em;font-weight:700;margin:0}
+.top p{font-size:clamp(18px,2vw,22px);max-width:46ch;margin:20px 0 28px}
+#keys{position:relative;height:clamp(130px,20vw,210px);background:var(--rubber);border-radius:10px 10px 4px 4px;padding:12px 10px 0;touch-action:none;user-select:none;-webkit-user-select:none}
+#keys div{position:relative;height:100%}
+#keys i{position:absolute;top:0;display:block;border-radius:0 0 6px 6px;cursor:pointer}
+#keys .w{height:calc(100% - 8px);background:var(--ivory);border:1px solid #8b9186;box-shadow:inset 0 -8px 0 #dedccf}
+#keys .b{height:58%;background:#12150f;z-index:1}
+#keys .on.w{background:#ffc7a3;box-shadow:inset 0 -3px 0 var(--lit)}#keys .on.b{background:var(--lit)}
+#status{min-height:3em;margin:12px 0 0;color:var(--soft);font-size:16px;max-width:70ch}
+#status button{font:inherit;font-weight:600;color:var(--ivory);background:var(--rubber);border:0;border-radius:8px;padding:10px 16px;min-height:44px;margin-right:10px;cursor:pointer}
+.list{display:grid;grid-template-columns:repeat(6,1fr);gap:clamp(28px,4vw,44px) clamp(16px,2.5vw,28px);margin:clamp(36px,6vw,72px) 0;padding:0;list-style:none}
+.list li{grid-column:span 2}.list li:nth-child(-n+2){grid-column:span 3}
+.list a{text-decoration:none;display:block}
+.list img{display:block;width:100%;height:auto;aspect-ratio:8/5;object-fit:cover;object-position:top;border-radius:12px;border:6px solid var(--rubber);background:var(--rubber);transition:transform .12s}
+.list a:hover img{transform:translateY(3px)}
+.list h2{font-size:26px;letter-spacing:-.015em;line-height:1.15;margin:14px 0 4px}
+.list p{margin:0;color:var(--soft);font-size:17px}
+.notes{border-top:3px solid var(--rubber);padding:28px 0 12px;display:grid;grid-template-columns:repeat(2,1fr);gap:8px 48px}
+.notes h2{font-size:21px;margin:12px 0 4px}.notes p{margin:0 0 12px;max-width:52ch}
+footer{padding-top:18px;padding-bottom:44px;font-size:16px;color:var(--soft)}
+@media(max-width:760px){.list li,.list li:nth-child(-n+2){grid-column:1/-1}.notes{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.list img{transition:none}}
+</style>
+</head>
+<body>
+<main>
+  <section class="top">
+    <h1>Five instruments, <br>no download</h1>
+    <p>Plug in a MIDI keyboard, or play with your mouse and computer keys. Try this one first: click it, or use A to K.</p>
+    <div id="keys" role="img" aria-label="A two-octave piano keyboard. Play it with the mouse, computer keys A to K, or a MIDI keyboard."><div></div></div>
+    <p id="status" role="status"><button id="ask" type="button">Check my MIDI keyboard</button>Your browser will ask for permission.</p>
+  </section>
+  <ul class="list">
+    <li><a href="luthiers-bench/"><img src="pics/luthiers-bench.webp" width="960" height="600" alt="Luthier's Bench with an instrument drawn above the spectrum of its sound"><h2>Luthier's Bench</h2><p>Choose what strikes, what rings and the body it rings through. Swap parts until a piano becomes a harpsichord.</p></a></li>
+    <li><a href="duende-mini/"><img src="pics/duende-mini.webp" width="960" height="600" alt="Duende Mini, a groovebox with lit pads, knobs and keys"><h2>Duende Mini</h2><p>A flamenco groovebox. Palmas, cajón, bass and guitar stay locked to the compás while you play over them.</p></a></li>
+    <li><a href="peak-hour/"><img src="pics/peak-hour.webp" width="960" height="600" alt="Peak Hour, with knobs, colored pads and a spectrum" loading="lazy"><h2>Peak Hour</h2><p>A pocket groovebox laid out like a DJ mixer. Bring parts in, build, and drop.</p></a></li>
+    <li><a href="pattern-loom/"><img src="pics/pattern-loom.webp" width="960" height="600" alt="Pattern Loom with a row of steps and its sound controls" loading="lazy"><h2>Pattern Loom</h2><p>Weave step patterns together. The chord you hold decides what they play.</p></a></li>
+    <li><a href="patternfield/"><img src="pics/patternfield.webp" width="960" height="600" alt="Patternfield, glowing 3D shapes above a row of controls" loading="lazy"><h2>Patternfield</h2><p>Makes pictures instead of sound: 3D shapes and patterns you play from the keys. Contains flashing effects.</p></a></li>
+  </ul>
+  <section class="notes">
+    <div><h2>Which browser?</h2><p>MIDI works in Chrome and Edge on a computer. Other browsers can still play with mouse, touch and computer keys.</p></div>
+    <div><h2>Which keyboard?</h2><p>They were made around a Novation Launchkey Mini MK3, so its pads light up and its knobs line up. Keys on other MIDI keyboards should play too.</p></div>
+    <div><h2>Nothing leaves your computer</h2><p>There's no account and nothing to upload. The sounds are made on your computer as you play.</p></div>
+    <div><h2>Mind your ears</h2><p>Start with the volume low, especially in headphones.</p></div>
+  </section>
+</main>
+<footer>Source and licences are on <a href="https://github.com/Nrico/midi-instruments">GitHub</a>. Duende Mini uses recordings from <a href="https://acompas.org">A Compás</a>. More things to play and build are on <a href="https://nrico.github.io/">my front page</a>.</footer>
+<script>
+const box=document.querySelector('#keys div'),status=document.getElementById('status'),LOW=48,HIGH=72,BLACK=[1,3,6,8,10],el={},on=new Map();
+const whites=[];for(let n=LOW;n<=HIGH;n++)if(!BLACK.includes(n%12))whites.push(n);
+const W=100/whites.length;
+for(let n=LOW;n<=HIGH;n++){const k=document.createElement('i'),b=BLACK.includes(n%12),i=whites.filter(w=>w<n).length;k.className=b?'b':'w';k.dataset.n=n;k.style.left=(b?i*W-W*.3:i*W)+'%';k.style.width=(b?W*.6:W)+'%';box.append(k);el[n]=k}
+let ctx,bus;
+function down(n,v=.7){
+  if(on.has(n))return;if(!ctx){ctx=new AudioContext();bus=ctx.createDynamicsCompressor();bus.connect(ctx.destination)}ctx.resume();
+  const t=ctx.currentTime,f=440*2**((n-69)/12),g=ctx.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*.3,t+.006);g.gain.exponentialRampToValueAtTime(.001,t+2.6);g.connect(bus);
+  const os=[[1,1],[2,.35],[4.01,.12]].map(([m,a])=>{const o=ctx.createOscillator(),q=ctx.createGain();o.frequency.value=f*m;q.gain.value=a;o.connect(q).connect(g);o.start(t);o.stop(t+2.7);return o});
+  on.set(n,{g,os});el[n]?.classList.add('on');
+}
+function up(n){const s=on.get(n);if(!s)return;on.delete(n);el[n]?.classList.remove('on');const t=ctx.currentTime;s.g.gain.cancelScheduledValues(t);s.g.gain.setTargetAtTime(0,t,.08);s.os.forEach(o=>{try{o.stop(t+.6)}catch(e){}})}
+const ptr=new Map(),at=e=>{const k=document.elementFromPoint(e.clientX,e.clientY);return k?.dataset?.n?+k.dataset.n:null};
+box.parentNode.addEventListener('pointerdown',e=>{const n=at(e);if(n===null)return;e.preventDefault();ptr.set(e.pointerId,n);down(n)});
+addEventListener('pointermove',e=>{if(!ptr.has(e.pointerId))return;const n=at(e),o=ptr.get(e.pointerId);if(n!==o){if(o!==null)up(o);ptr.set(e.pointerId,n);if(n!==null)down(n)}});
+for(const t of['pointerup','pointercancel'])addEventListener(t,e=>{const n=ptr.get(e.pointerId);ptr.delete(e.pointerId);if(n!=null)up(n)});
+const QW='awsedftgyhujk';
+addEventListener('keydown',e=>{if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;const i=QW.indexOf(e.key.toLowerCase());if(i>=0)down(60+i)});
+addEventListener('keyup',e=>{const i=QW.indexOf(e.key.toLowerCase());if(i>=0)up(60+i)});
+addEventListener('blur',()=>[...on.keys()].forEach(up));
+const say=t=>{status.textContent=t};
+document.getElementById('ask').onclick=async()=>{
+  if(!navigator.requestMIDIAccess)return say('This browser has no MIDI. Chrome and Edge on a computer do. Mouse and computer keys work here.');
+  let m;try{m=await navigator.requestMIDIAccess()}catch(e){return say('MIDI is blocked. Allow it from the icon beside the address, then reload the page.')}
+  const bind=()=>{const names=[];for(const p of m.inputs.values()){if(p.state!=='connected')continue;const daw=/daw|midiin2/i.test(p.name);if(!daw)names.push(p.name);p.onmidimessage=daw?null:e=>{const[s,n,v]=e.data,c=s&0xf0;if((s&15)===9)return;if(c===0x90&&v){down(n,v/127);say(names.join(', ')+' works. Now pick an instrument.')}else if(c===0x80||c===0x90)up(n)}}
+    say(names.length?names.join(', ')+' is connected. Press a key on it.':'No MIDI keyboard found. Plug one in and it will show up here.')};
+  m.onstatechange=bind;bind();
+};
+</script>
+</body>
+</html>
